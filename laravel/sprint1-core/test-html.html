@@ -1,0 +1,152 @@
+<!doctype html><html lang="bn"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AleefShop Core Engine — Sprint 1 Test</title>
+<style>
+:root{--bg:#06110f;--pn:#0d1f1b;--ln:#1d3a33;--tx:#e6f2ee;--mu:#8fb0a6;--em:#22c38e;--sa:#f2a93b;--ro:#f0606a}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--tx);font:14px/1.5 system-ui,'Hind Siliguri',sans-serif}
+header{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:12px 16px;border-bottom:1px solid var(--ln);background:var(--pn);position:sticky;top:0;z-index:2}
+h1{font-size:18px;margin:0 12px 0 0;color:var(--em)}h1 b{color:var(--sa)}
+nav{display:flex;flex-wrap:wrap;gap:4px;padding:8px 16px;border-bottom:1px solid var(--ln)}
+nav button,.btn{background:#163a31;color:var(--tx);border:1px solid var(--ln);border-radius:8px;padding:6px 12px;cursor:pointer}
+nav button.on{background:var(--em);color:#02130d;font-weight:700}.btn.pri{background:var(--em);color:#02130d;font-weight:700}
+main{padding:16px;max-width:1200px;margin:auto}.pn{background:var(--pn);border:1px solid var(--ln);border-radius:12px;padding:14px;margin-bottom:14px}
+input,select,textarea{background:#08251f;color:var(--tx);border:1px solid var(--ln);border-radius:8px;padding:6px 8px}
+table{width:100%;border-collapse:collapse}td,th{padding:6px;border-bottom:1px solid var(--ln);text-align:start}th{color:var(--mu);font-weight:500}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.mu{color:var(--mu)}.tag{display:inline-block;border-radius:99px;padding:1px 8px;font-size:12px;background:#2a2410;color:var(--sa);margin:2px}
+.ok{color:var(--em)}.bad{color:var(--ro)}.grid{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(260px,1fr))}
+.big{font-size:22px;font-weight:700}#toast{position:fixed;bottom:16px;inset-inline-end:16px;background:var(--em);color:#02130d;padding:8px 14px;border-radius:8px;display:none}
+</style></head><body>
+<header><h1>AleefShop <b>Core Engine</b> · Sprint 1 test</h1>
+<label>স্কোপ <select id="sc"></select></label>
+<label class="mu">Laravel API <input id="api" placeholder="https://your-server/api/v1/core" size="32"></label>
+<input id="tok" placeholder="Bearer token (admin)" size="18" type="password"><button class="btn" id="ping">Test API</button>
+<span id="mode" class="tag">Offline demo</span></header>
+<nav id="tabs"></nav><main id="view"></main><div id="toast"></div>
+<script src="data.js"></script>
+<script>
+// ===== Same rules as app/Services/Core/* (kept 1:1 with the PHPUnit tests) =====
+const BASE='BDT',PPU=100;
+const RTL=['ar','ur','fa','he','ps'];
+const MODULES={grocery:['Grocery ERP (Super Markets)',['Small grocery','Supermarket','Hypermarket','Stationery','Convenience store','Organic store']],restaurant:['Food / Restaurant ERP',['Restaurant','Cafe','Bakery','Grill shop','Juice shop','Cloud kitchen','Sweet shop']],pharmacy:['Pharmacy ERP',['Retail pharmacy','Hospital pharmacy','Herbal / Ayurvedic','Medical equipment']],'fish-seafood':['Fish, Seafood & Marination ERP',['Fresh fish','Dry fish','Seafood','Marinated']],meat:['Meat & Marination ERP',['Beef','Mutton','Chicken','Marinated meat','Halal butcher']],'vegetables-fruits':['Vegetables & Fruits ERP',['Vegetables','Fruits','Organic farm','Wholesale mandi']],ecommerce:['Ecommerce Shopping ERP',['Fashion','Electronics','Home & Living','Beauty','Kids & Toys','Sports']],parcel:['Parcel & Courier ERP',['Same-day','Intercity','International','Cargo']],'delivery-rider':['Delivery Rider ERP',['Bike rider','Bicycle rider','Van driver']],'personal-shopper':['Personal Shopper ERP',['Grocery shopper','Gift shopper','Errand runner']],'passenger-ride':['Passenger Ride ERP',['Bike','Car','CNG / Auto','Premium']],'car-rental':['Car Rental ERP',['Self drive','With driver','Airport transfer','Monthly lease']],services:['Service Provider ERP',['Home cleaning','Repair & maintenance','Beauty at home','Tutoring','Pest control']],b2b:['B2B ERP',['Wholesaler','Distributor','Manufacturer','Importer']],'buy-sell':['Buy & Sell ERP',['Used phones','Vehicles','Property','Furniture']],auction:['Auction ERP',['English auction','Reverse auction','Sealed bid']],appointment:['Appointment ERP',['Doctor','Salon','Consultant','Lawyer']],booking:['Booking ERP',['Hotel','Event','Venue','Tour']],digital:['Digital Products ERP',['E-books','Software','Courses','Gift cards','Top-up']],library:['Library / Book Shop ERP',['Book shop','Library','Second-hand books','Stationery']]};
+const ENABLED={BD:'live',AE:'live',SA:'live',IN:'live',PK:'live',MY:'live',QA:'live',OM:'pilot',KW:'live',GB:'live',US:'pilot',SG:'paused'};
+const DEFS=[['cod','Cash on delivery','checkout','toggle'],['digital_payments','Digital payments','checkout','toggle'],['wallet','Customer wallet','checkout','toggle'],['guest_checkout','Guest checkout','checkout','toggle'],['multi_vendor_cart','Multi-vendor cart','checkout','toggle'],['min_order','Minimum order','checkout','money',300],['max_cod','Max COD amount','checkout','money',30000],['scheduled_delivery','Scheduled delivery','delivery','toggle'],['delivery_base_fee','Base delivery fee','delivery','money',60],['free_delivery_over','Free delivery over','delivery','money',2000],['delivery_radius_km','Max delivery radius km','delivery','number',10],['tax_enabled','Tax / VAT','tax','toggle'],['prices_include_tax','Prices include tax','tax','toggle'],['commission','Platform commission %','rules','percent',12],['return_window','Return window (days)','rules','days',7],['review_moderation','Review moderation','rules','toggle'],['rewards','Reward points','rewards','toggle'],['earn_percent','Points earn rate %','rewards','percent',1],['max_redeem_percent','Max redeem per order %','rewards','percent',20],['cashback','Cashback','rewards','toggle'],['user_collaboration','User collaboration','community','toggle'],['auto_translate','Auto translate listings','language','toggle']];
+const POLICY_TYPES=['privacy','terms','return','refund','shipping','seller','cookie','prohibited_items','rewards'];
+const VAT={BD:[7.5,0],AE:[5,1],SA:[15,1],IN:[18,0],PK:[17,0],MY:[8,0],QA:[0,0],OM:[5,0],KW:[0,0],GB:[20,1],US:[0,0],SG:[9,0]};
+
+const rate=c=>{if(c===BASE)return 1;const r=ISO.currencies.find(x=>x.code===c)?.rate;if(!r)throw Error('No rate for '+c);return r};
+const r2=(n,d=2)=>Math.round(n*10**d)/10**d;
+const convert=(a,f,t)=>f===t?r2(a):r2(a*rate(f)/rate(t));
+const toPts=a=>Math.floor(a*PPU+1e-9), ptsTo=p=>p/PPU;
+const convertPts=(p,f,t)=>f===t?p:toPts(ptsTo(p)*rate(f)/rate(t));
+function resolveLevels(def,levels,target){let c={enabled:true,editable:true,value:def[4]!=null?{amount:def[4]}:null,source:'default',cur:BASE,locked:false,locked_by:null};
+ for(const l of levels){const row=l.module||l.generic;if(!row)continue;if(!c.editable){c.locked=true;continue}
+  c={...c,enabled:row.enabled,editable:row.editable,value:row.value!==undefined?row.value:c.value,source:l.scope,cur:l.cur};if(!c.editable)c.locked_by=l.scope}
+ if(def[3]==='money'&&c.value?.amount!=null)c.value={amount:convert(+c.value.amount,c.cur,target),currency:target};return c}
+const spec=r=>(r.category_id?8:0)+(r.module_id?4:0)+(r.zone_id?2:0);
+function pickTax(rules,zone,mod){return rules.filter(r=>r.active&&(!r.zone_id||r.zone_id==zone)&&(!r.module_id||r.module_id==mod)).sort((a,b)=>spec(b)-spec(a)||b.priority-a.priority)[0]}
+function taxCompute(a,rt,inc){if(inc){const t=r2(a*rt/(100+rt));return{net:r2(a-t),tax:t,gross:r2(a)}}const t=r2(a*rt/100);return{net:r2(a),tax:t,gross:r2(a+t)}}
+function km(a,b,c,d){const R=6371,dl=(c-a)*Math.PI/180,dg=(d-b)*Math.PI/180,x=Math.sin(dl/2)**2+Math.cos(a*Math.PI/180)*Math.cos(c*Math.PI/180)*Math.sin(dg/2)**2;return 2*R*Math.asin(Math.min(1,Math.sqrt(x)))}
+
+// ===== State (localStorage) =====
+const KEY='aleefshop-core-sprint1';
+const seedState=()=>({status:{...ENABLED},countryCur:{},modules:Object.fromEntries(Object.entries(MODULES).map(([k,[n,c]])=>[k,{name:n,cats:[...c],def:true,countries:k==='grocery'||k==='restaurant'||k==='pharmacy'||k==='ecommerce'?Object.keys(ENABLED):['BD']}])),
+ settings:{'global:0':Object.fromEntries(DEFS.map(d=>[d[0],{enabled:d[0]!=='guest_checkout',editable:true,value:d[4]!=null?{amount:d[4]}:null}])),'country:GB':{cod:{enabled:false,editable:true}},'country:US':{cod:{enabled:false,editable:true}},'country:AE':{max_cod:{enabled:true,editable:true,value:{amount:1000}}}},
+ zones:[{id:1,c:'BD',type:'region',name:'Dhaka'},{id:2,c:'BD',type:'city',name:'Dhaka',parent:1},{id:3,c:'BD',type:'area',name:'Gulshan',parent:2},{id:4,c:'BD',type:'region',name:'Sylhet'},{id:5,c:'BD',type:'city',name:'Sylhet',parent:4},{id:6,c:'BD',type:'area',name:'Zindabazar',parent:5},{id:7,c:'BD',type:'business',name:'Gulshan Express 5 km',parent:2,lat:23.7925,lng:90.4078,r:5},{id:8,c:'BD',type:'business',name:'Sylhet City 6 km',parent:5,lat:24.8949,lng:91.8687,r:6}],
+ policies:POLICY_TYPES.map((t,i)=>({id:i+1,scope:'GLOBAL',type:t,locale:'en',title:t[0].toUpperCase()+t.slice(1).replace('_',' ')+' policy',body:'Global AleefShop '+t+' policy text.',version:1,status:'published',below:t!=='prohibited_items'})),
+ taxes:Object.entries(VAT).map(([c,[r,i]],n)=>({id:n+1,c,name:c==='IN'?'GST':'VAT',rate:r,inclusive:!!i,priority:0,active:true})).concat([{id:99,c:'BD',name:'Restaurant VAT',rate:5,inclusive:false,priority:1,active:true,module_id:'restaurant'}]),
+ audit:[]});
+let S;try{S={...seedState(),...JSON.parse(localStorage.getItem(KEY)||'{}')}}catch{S=seedState()}
+const save=(msg)=>{if(msg)S.audit.unshift({at:new Date().toLocaleString(),msg,scope:scope()});S.audit=S.audit.slice(0,50);localStorage.setItem(KEY,JSON.stringify(S));toast(msg||'Saved')};
+const toast=m=>{const t=document.getElementById('toast');t.textContent=m;t.style.display='block';clearTimeout(t._h);t._h=setTimeout(()=>t.style.display='none',1800)};
+const $=s=>document.querySelector(s), esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const country=c=>ISO.countries.find(x=>x.iso2===c);
+const curOf=c=>c?(S.countryCur[c]||country(c)?.currency||BASE):BASE;
+const scope=()=>$('#sc').value||'GLOBAL';
+const enabledCountries=()=>Object.entries(S.status).filter(([,s])=>s==='live'||s==='pilot').map(([c])=>c);
+
+// ===== Optional live Laravel API =====
+async function api(path,opt={}){const b=$('#api').value.trim();if(!b)throw Error('No API URL');const r=await fetch(b.replace(/\/$/,'')+path,{...opt,headers:{Accept:'application/json','Content-Type':'application/json',...($('#tok').value?{Authorization:'Bearer '+$('#tok').value}:{})}});const j=await r.json();if(!j.success)throw Error(j.message);return j}
+
+// ===== Views =====
+const TABS={countries:'দেশ ও কারেন্সি',convert:'কারেন্সি ও পয়েন্ট',modules:'বিজনেস মডিউল',zones:'জোন',settings:'বিজনেস সেটিংস',policies:'পলিসি',tax:'ট্যাক্স / VAT',lang:'ভাষা ও অনুবাদ',audit:'অডিট'};
+let tab=location.hash.slice(1)||'countries';
+function renderScope(){const v=$('#sc').value;$('#sc').innerHTML='<option value="">🌐 Global</option>'+enabledCountries().map(c=>`<option value="${c}">${c} · ${esc(country(c).name)} (${curOf(c)})</option>`).join('');$('#sc').value=enabledCountries().includes(v)?v:''}
+function render(){$('#tabs').innerHTML=Object.entries(TABS).map(([k,l])=>`<button class="${k===tab?'on':''}" data-t="${k}">${l}</button>`).join('');V[tab]();}
+const V={};
+V.countries=()=>{const q=(window._cq||'').toLowerCase();const list=ISO.countries.filter(c=>!q||c.name.toLowerCase().includes(q)||c.iso2.toLowerCase()===q);
+ $('#view').innerHTML=`<div class="pn row"><b>${ISO.countries.length}</b> ISO দেশ · <b>${ISO.currencies.length}</b> ISO কারেন্সি · চালু <b>${enabledCountries().length}</b>
+ <input id="cq" placeholder="দেশ খুঁজুন / ISO" value="${esc(window._cq||'')}"></div><div class="pn" style="overflow:auto"><table><tr><th>ISO</th><th>দেশ</th><th>কারেন্সি</th><th>রেট (৳/1)</th><th>স্ট্যাটাস</th></tr>
+ ${list.slice(0,300).map(c=>{const cur=curOf(c.iso2),r=ISO.currencies.find(x=>x.code===cur)?.rate;return`<tr><td>${c.iso2}</td><td>${esc(c.name)}</td><td><select data-cur="${c.iso2}">${ISO.currencies.map(x=>`<option ${x.code===cur?'selected':''}>${x.code}</option>`).join('')}</select></td><td>${r??'<span class=bad>no rate</span>'}</td>
+ <td><select data-st="${c.iso2}">${['disabled','pilot','live','paused'].map(s=>`<option ${(S.status[c.iso2]||'disabled')===s?'selected':''}>${s}</option>`).join('')}</select></td></tr>`}).join('')}</table></div>`;
+ $('#cq').oninput=e=>{window._cq=e.target.value;V.countries();const i=$('#cq');i.focus();i.setSelectionRange(99,99)};
+ document.querySelectorAll('[data-st]').forEach(s=>s.onchange=()=>{S.status[s.dataset.st]=s.value;save(`${s.dataset.st} → ${s.value}`);renderScope()});
+ document.querySelectorAll('[data-cur]').forEach(s=>s.onchange=()=>{S.countryCur[s.dataset.cur]=s.value;save(`${s.dataset.cur} currency → ${s.value}`);renderScope();V.countries()})};
+V.convert=()=>{const cur=curOf(scope()==='GLOBAL'?null:scope());const act=ISO.currencies.filter(c=>c.rate);const opts=s=>act.map(c=>`<option ${c.code===s?'selected':''}>${c.code}</option>`).join('');
+ $('#view').innerHTML=`<div class="grid"><div class="pn"><h3>কারেন্সি কনভার্টার (BDT হয়ে)</h3><div class="row"><input id="am" type="number" value="100"><select id="f">${opts('AED')}</select>→<select id="t">${opts(cur)}</select></div><p class="big" id="cr"></p><p class="mu" id="cx"></p></div>
+ <div class="pn"><h3>পয়েন্ট কনভার্টার (1 ইউনিট = 100 পয়েন্ট)</h3><div class="row"><input id="pt" type="number" value="3322"><select id="pf">${opts('BDT')}</select>→<select id="pto">${opts(cur==='BDT'?'AED':cur)}</select></div><p class="big" id="pr"></p><p class="mu" id="px"></p></div></div>
+ <div class="pn"><h3>রেট টেবিল (৳ প্রতি 1 ইউনিট)</h3><div class="row">${act.map(c=>`<label>${c.code} <input data-rate="${c.code}" type="number" step="0.0001" value="${c.rate}" ${c.code==='BDT'?'disabled':''} style="width:90px"></label>`).join('')}</div></div>`;
+ const go=async()=>{const a=+$('#am').value,f=$('#f').value,t=$('#t').value;try{const r=convert(a,f,t);$('#cr').textContent=`${a} ${f} = ${r} ${t}`;$('#cx').textContent=`${a} × ${rate(f)} = ${r2(a*rate(f))} ৳ ÷ ${rate(t)} · = ${toPts(r)} ${t}-পয়েন্ট`;
+  const p=+$('#pt').value,pf=$('#pf').value,pt=$('#pto').value,pr=convertPts(p,pf,pt);$('#pr').textContent=`${p} ${pf}-pts = ${pr} ${pt}-pts`;$('#px').textContent=`= ${ptsTo(p)} ${pf} = ${r2(ptsTo(p)*rate(pf))} ৳ (নিচে রাউন্ড)`}catch(e){$('#cr').textContent=e.message}
+  if($('#api').value)try{const j=await api(`/convert?amount=${a}&from=${f}&to=${t}`);$('#cx').textContent+=` · API: ${j.data.result} ${j.data.result===convert(a,f,t)?'✓ মিলেছে':'✗ মেলেনি'}`}catch(e){}};
+ document.querySelectorAll('#view input,#view select').forEach(e=>e.oninput=go);
+ document.querySelectorAll('[data-rate]').forEach(i=>i.onchange=()=>{ISO.currencies.find(c=>c.code===i.dataset.rate).rate=+i.value;go();toast(i.dataset.rate+' rate updated (this session)')});go()};
+V.modules=()=>{const sc=scope();const mods=Object.entries(S.modules).filter(([,m])=>sc==='GLOBAL'||m.countries.includes(sc));
+ $('#view').innerHTML=`<div class="pn"><h3>+ নতুন বিজনেস মডিউল</h3><div class="row"><input id="mn" placeholder="নাম, যেমন Pet Care ERP"><input id="mc" placeholder="স্টোর ক্যাটাগরি, কমা দিয়ে" size="34"><select id="mf"><option value="">ফিচার কপি (ঐচ্ছিক)</option>${Object.entries(S.modules).map(([k,m])=>`<option value="${k}">${esc(m.name)}</option>`).join('')}</select><button class="btn pri" id="mk">তৈরি করুন</button></div>
+ <p class="mu">${sc==='GLOBAL'?'সব দেশের':sc+' দেশের'} মডিউল দেখাচ্ছে: ${mods.length}টি</p></div><div class="grid">${mods.map(([k,m])=>`<div class="pn"><b>${esc(m.name)}</b> ${m.def?'<span class=mu>(ডিফল্ট)</span>':''}<div>${m.cats.map(c=>`<span class=tag>${esc(c)}</span>`).join('')}</div>
+ <div class="row" style="margin-top:8px"><input data-cn="${k}" placeholder="নতুন স্টোর ক্যাটাগরি"><button class="btn" data-ca="${k}">যোগ</button></div>
+ ${sc!=='GLOBAL'?'':`<div class="mu" style="margin-top:6px">দেশ: ${m.countries.join(', ')}</div>`}</div>`).join('')}</div>`;
+ $('#mk').onclick=()=>{const n=$('#mn').value.trim();if(!n)return toast('নাম দিন');const slug=n.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');if(S.modules[slug])return toast('এই নামে মডিউল আছে');
+  S.modules[slug]={name:n,cats:$('#mc').value.split(',').map(s=>s.trim()).filter(Boolean),def:false,countries:sc==='GLOBAL'?['BD']:[sc],copy:$('#mf').value||null};save('Module created: '+n);V.modules()};
+ document.querySelectorAll('[data-ca]').forEach(b=>b.onclick=()=>{const i=document.querySelector(`[data-cn="${b.dataset.ca}"]`),v=i.value.trim();if(!v)return;const m=S.modules[b.dataset.ca];if(m.cats.some(c=>c.toLowerCase()===v.toLowerCase()))return toast('আগে থেকেই আছে');m.cats.push(v);save(`Category ${v} → ${m.name}`);V.modules()})};
+V.zones=()=>{const sc=scope();if(sc==='GLOBAL'){$('#view').innerHTML='<div class="pn">জোন বানাতে উপরের স্কোপ থেকে একটা দেশ বেছে নিন।</div>'+S.zones.length+' টি জোন সব দেশে।';return}
+ const zs=S.zones.filter(z=>z.c===sc),par=zs.filter(z=>z.type!=='business');
+ $('#view').innerHTML=`<div class="pn"><h3>+ নতুন জোন (${sc})</h3><div class="row"><select id="zt"><option value="business">Business zone</option><option value="region">Region/Division</option><option value="city">City/District</option><option value="area">Area</option></select><input id="zn" placeholder="নাম"><select id="zp"><option value="">প্যারেন্ট নেই</option>${par.map(z=>`<option value="${z.id}">${z.type} · ${esc(z.name)}</option>`).join('')}</select>
+ <input id="zla" placeholder="lat" size="8"><input id="zlg" placeholder="lng" size="8"><input id="zr" placeholder="km" size="4"><button class="btn pri" id="zc">তৈরি</button></div></div>
+ <div class="pn"><h3>Nearby — কোন বিজনেস জোনে পড়ে?</h3><div class="row"><input id="la" value="23.78" size="8"><input id="lg" value="90.41" size="8"><button class="btn" id="lo">খুঁজুন</button><button class="btn" id="me">আমার লোকেশন</button><span id="lr"></span></div></div>
+ <div class="pn"><table><tr><th>নাম</th><th>ধরন</th><th>প্যারেন্ট</th><th>ব্যাসার্ধ</th><th></th></tr>${zs.map(z=>`<tr><td>${esc(z.name)}</td><td>${z.type}</td><td>${esc(S.zones.find(p=>p.id===z.parent)?.name||'')}</td><td>${z.r?z.r+' km':'—'}</td><td><button class="btn" data-zd="${z.id}">মুছুন</button></td></tr>`).join('')}</table></div>`;
+ $('#zc').onclick=()=>{const n=$('#zn').value.trim();if(!n)return toast('নাম দিন');const z={id:Date.now(),c:sc,type:$('#zt').value,name:n,parent:+$('#zp').value||null};if($('#zr').value){z.lat=+$('#zla').value;z.lng=+$('#zlg').value;z.r=+$('#zr').value;if(!z.lat||!z.lng)return toast('lat/lng দিন')}S.zones.push(z);save('Zone created: '+n);V.zones()};
+ const loc=(a,b)=>{const hit=S.zones.filter(z=>z.c===sc&&z.type==='business'&&z.r&&km(z.lat,z.lng,a,b)<=z.r);$('#lr').innerHTML=hit.length?hit.map(z=>`<span class=ok>✓ ${esc(z.name)} (${r2(km(z.lat,z.lng,a,b))} km)</span>`).join(' '):'<span class=bad>কোনো জোনে নেই</span>'};
+ $('#lo').onclick=()=>loc(+$('#la').value,+$('#lg').value);$('#me').onclick=()=>navigator.geolocation?.getCurrentPosition(p=>{$('#la').value=r2(p.coords.latitude,4);$('#lg').value=r2(p.coords.longitude,4);loc(p.coords.latitude,p.coords.longitude)},()=>toast('লোকেশন পাওয়া যায়নি'));
+ document.querySelectorAll('[data-zd]').forEach(b=>b.onclick=()=>{S.zones=S.zones.filter(z=>z.id!=b.dataset.zd);save('Zone deleted');V.zones()})};
+V.settings=()=>{const sc=scope(),c=sc==='GLOBAL'?null:sc,cur=curOf(c);const zs=c?S.zones.filter(z=>z.c===c&&z.type!=='region'):[];
+ const lv=window._lv||{},zone=c?lv.zone||'':'',store=c?lv.store||'':'',mod=lv.mod||'';
+ const at=store?`store:${store}`:zone?`zone:${zone}`:c?`country:${c}`:'global:0';const atType=at.split(':')[0];
+ const chain=[['global','global:0',BASE]];if(c)chain.push(['country','country:'+c,cur]);if(zone){const z=S.zones.find(x=>x.id==zone);const line=[];let p=z;while(p){line.unshift(p);p=S.zones.find(x=>x.id===p.parent)}line.forEach(x=>chain.push(['zone','zone:'+x.id,cur]))}if(store)chain.push(['store','store:'+store,cur]);
+ $('#view').innerHTML=`<div class="pn row">লেভেল: <b>Global → ${c?'Country '+c:''}${zone?' → Zone':''}${store?' → Store #'+store:''}</b>
+ ${c?`<select id="sz"><option value="">জোন নেই</option>${zs.map(z=>`<option value="${z.id}" ${z.id==zone?'selected':''}>${z.type} · ${esc(z.name)}</option>`).join('')}</select><input id="ss" placeholder="Store ID" size="7" value="${store}">`:''}
+ <select id="sm"><option value="">সব মডিউল</option>${Object.entries(S.modules).map(([k,m])=>`<option value="${k}" ${k===mod?'selected':''}>${esc(m.name)}</option>`).join('')}</select><span class="mu">টাকার মান: ${cur}. “নিচে বদলানো যাবে” বন্ধ করলে নিচের সব লেভেল তালা পড়ে।</span></div>
+ <div class="grid">${[...new Set(DEFS.map(d=>d[2]))].map(g=>`<div class="pn"><h3>${g}</h3>${DEFS.filter(d=>d[2]===g).map(d=>{const levels=chain.map(([s,k,cu])=>({scope:s,cur:cu,generic:S.settings[k]?.[d[0]],module:mod?S.settings[k]?.[mod+':'+d[0]]:null}));const r=resolveLevels(d,levels,cur);const lock=!r.editable&&r.source!==atType||r.locked;
+ return`<div class="row" style="border-top:1px solid var(--ln);padding:6px 0"><div style="flex:1;min-width:140px">${d[1]}<div class="mu" style="font-size:12px">উৎস: ${r.source}${lock?` · 🔒 ${r.locked_by} লক করেছে`:''}</div></div>
+ <label><input type="checkbox" data-k="${d[0]}" data-f="enabled" ${r.enabled?'checked':''} ${lock?'disabled':''}> চালু</label>${atType!=='store'?`<label><input type="checkbox" data-k="${d[0]}" data-f="editable" ${r.editable?'checked':''} ${lock?'disabled':''}> নিচে বদলানো যাবে</label>`:''}
+ ${d[3]!=='toggle'?`<input type="number" step="0.01" data-k="${d[0]}" data-f="value" value="${r.value?.amount??''}" ${lock?'disabled':''} style="width:90px">`:''}</div>`}).join('')}</div>`).join('')}</div>`;
+ const set=k=>{const sk=(mod?mod+':':'')+k;S.settings[at]??={};const cur0=S.settings[at][sk]||{enabled:true,editable:true};return S.settings[at][sk]=cur0};
+ document.querySelectorAll('[data-k]').forEach(i=>i.onchange=()=>{const row=set(i.dataset.k);if(i.dataset.f==='value')row.value={amount:+i.value};else row[i.dataset.f]=i.checked;save(`${i.dataset.k}.${i.dataset.f} @ ${at}`);V.settings()});
+ $('#sm').onchange=e=>{window._lv={...lv,mod:e.target.value};V.settings()};if(c){$('#sz').onchange=e=>{window._lv={...lv,zone:e.target.value};V.settings()};$('#ss').onchange=e=>{window._lv={...lv,store:e.target.value};V.settings()}}};
+V.policies=()=>{const sc=scope();const chain=['GLOBAL',...(sc!=='GLOBAL'?[sc]:[])];const eff=t=>{let f=null;for(const s of chain){const p=S.policies.filter(p=>p.type===t&&p.scope===s&&p.status==='published').sort((a,b)=>b.version-a.version)[0];if(p){f=p;if(!p.below)break}}return f};
+ $('#view').innerHTML=`<div class="pn"><h3>+ নতুন পলিসি ভার্সন (${sc})</h3><div class="row"><select id="pt">${POLICY_TYPES.map(t=>`<option>${t}</option>`).join('')}</select><input id="pl" value="${sc==='BD'?'bn':'en'}" size="3"><input id="ptl" placeholder="শিরোনাম" size="30"></div><textarea id="pb" rows="4" style="width:100%;margin:8px 0" placeholder="পলিসির লেখা"></textarea>
+ <div class="row"><label><input type="checkbox" id="pbw" checked> নিচের লেভেল নিজেরটা লিখতে পারবে</label><button class="btn" id="pd">ড্রাফট সেভ</button><button class="btn pri" id="pp">পাবলিশ</button></div></div>
+ <div class="pn"><h3>${sc} — কার্যকর পলিসি</h3><table><tr><th>ধরন</th><th>শিরোনাম</th><th>উৎস</th><th>ভার্সন</th></tr>${POLICY_TYPES.map(t=>{const p=eff(t);return`<tr><td>${t}</td><td>${esc(p?.title||'—')}</td><td>${p?.scope||''}</td><td>${p?'v'+p.version:''}</td></tr>`}).join('')}</table></div>
+ <div class="pn"><h3>সব ভার্সন</h3><table>${S.policies.filter(p=>chain.includes(p.scope)).sort((a,b)=>b.id-a.id).map(p=>`<tr><td>${p.type}</td><td>${esc(p.title)}</td><td>${p.scope} · ${p.locale}</td><td>v${p.version}</td><td class="${p.status==='published'?'ok':'mu'}">${p.status}</td><td>${p.status==='draft'?`<button class=btn data-pub="${p.id}">পাবলিশ</button>`:''}</td></tr>`).join('')}</table></div>`;
+ const publish=p=>{const same=S.policies.filter(x=>x.type===p.type&&x.scope===p.scope&&x.locale===p.locale);p.version=Math.max(0,...same.map(x=>x.version))+1;same.forEach(x=>{if(x.status==='published')x.status='archived'});p.status='published'};
+ const make=pub=>{const t=$('#ptl').value.trim(),b=$('#pb').value.trim();if(!t||!b)return toast('শিরোনাম ও লেখা দিন');const p={id:Date.now(),scope:sc,type:$('#pt').value,locale:$('#pl').value,title:t,body:b,version:0,status:'draft',below:$('#pbw').checked};S.policies.push(p);if(pub)publish(p);save(`Policy ${p.type} ${pub?'published v'+p.version:'draft'} @ ${sc}`);V.policies()};
+ $('#pd').onclick=()=>make(false);$('#pp').onclick=()=>make(true);document.querySelectorAll('[data-pub]').forEach(b=>b.onclick=()=>{const p=S.policies.find(x=>x.id==b.dataset.pub);publish(p);save('Policy published v'+p.version);V.policies()})};
+V.tax=()=>{const sc=scope();if(sc==='GLOBAL'){$('#view').innerHTML='<div class="pn">ট্যাক্স নিয়ম দেশভিত্তিক — উপরে একটা দেশ বেছে নিন।</div>';return}const rules=S.taxes.filter(t=>t.c===sc),cur=curOf(sc);
+ $('#view').innerHTML=`<div class="pn"><h3>+ নতুন ট্যাক্স নিয়ম (${sc})</h3><div class="row"><input id="tn" placeholder="VAT / GST"><input id="tr" type="number" step="0.001" placeholder="রেট %" size="6"><select id="tm"><option value="">সব মডিউল</option>${Object.entries(S.modules).map(([k,m])=>`<option value="${k}">${esc(m.name)}</option>`).join('')}</select><input id="tp" type="number" value="0" size="3"><label><input type="checkbox" id="ti"> দামের ভেতরে</label><button class="btn pri" id="ta">যোগ</button></div></div>
+ <div class="pn"><h3>হিসাব দেখুন</h3><div class="row"><input id="qa" type="number" value="1000"> ${cur} <select id="qm"><option value="">মডিউল নেই</option>${Object.entries(S.modules).map(([k,m])=>`<option value="${k}">${esc(m.name)}</option>`).join('')}</select><span id="qr" class="big"></span></div></div>
+ <div class="pn"><table><tr><th>নাম</th><th>রেট</th><th>প্রযোজ্য</th><th>ভেতরে?</th><th>অগ্রাধিকার</th><th>চালু</th></tr>${rules.map(t=>`<tr><td>${esc(t.name)}</td><td>${t.rate}%</td><td>${t.module_id?esc(S.modules[t.module_id]?.name):'সব'}</td><td>${t.inclusive?'হ্যাঁ':'না'}</td><td>${t.priority}</td><td><input type="checkbox" data-ta="${t.id}" ${t.active?'checked':''}></td></tr>`).join('')}</table></div>`;
+ const q=()=>{const r=pickTax(rules,null,$('#qm').value);if(!r)return $('#qr').textContent='কোনো নিয়ম নেই';const x=taxCompute(+$('#qa').value,r.rate,r.inclusive);$('#qr').textContent=`${r.name} ${r.rate}% → নিট ${x.net} · ট্যাক্স ${x.tax} · মোট ${x.gross}`};
+ $('#qa').oninput=q;$('#qm').onchange=q;q();
+ $('#ta').onclick=()=>{const n=$('#tn').value.trim(),r=+$('#tr').value;if(!n||isNaN(r)||r<0||r>100)return toast('নাম ও 0–100 রেট দিন');S.taxes.push({id:Date.now(),c:sc,name:n,rate:r,inclusive:$('#ti').checked,priority:+$('#tp').value,active:true,module_id:$('#tm').value||null});save(`Tax ${n} ${r}% @ ${sc}`);V.tax()};
+ document.querySelectorAll('[data-ta]').forEach(i=>i.onchange=()=>{S.taxes.find(t=>t.id==i.dataset.ta).active=i.checked;save('Tax rule toggled');V.tax()})};
+V.lang=()=>{const nav=navigator.languages||[navigator.language];
+ $('#view').innerHTML=`<div class="pn"><h3>ব্রাউজার ভাষা</h3><p>${nav.join(', ')} → প্যানেল ভাষা হবে: <b>${nav.map(l=>l.slice(0,2)).find(l=>['bn','en','ar','hi','ur','ms'].includes(l))||'en'}</b></p></div>
+ <div class="pn"><h3>Google Translate (Laravel API দিয়ে)</h3><p class="mu">গুগলের চাবি সার্ভারে থাকে। উপরে Laravel API URL আর টোকেন দিলে এখান থেকে আসল অনুবাদ হবে।</p>
+ <textarea id="src" rows="3" style="width:100%">Fresh hilsa fish, cleaned and cut</textarea><div class="row"><select id="tgt">${['bn','en','ar','hi','ur','ms'].map(l=>`<option>${l}</option>`).join('')}</select><button class="btn" id="dt">ভাষা চিনুন</button><button class="btn pri" id="tt">অনুবাদ</button></div><p id="tout" class="big"></p></div>`;
+ $('#dt').onclick=async()=>{try{const j=await api('/translate/detect',{method:'POST',body:JSON.stringify({q:$('#src').value})});$('#tout').textContent=`${j.data.language} (${r2(j.data.confidence*100)}%)`}catch(e){const s=$('#src').value;$('#tout').textContent=/[\u0980-\u09FF]/.test(s)?'bn (অফলাইন অনুমান)':/[\u0600-\u06FF]/.test(s)?'ar/ur (অফলাইন অনুমান)':/[\u0900-\u097F]/.test(s)?'hi (অফলাইন অনুমান)':'en (অফলাইন অনুমান) — '+e.message}};
+ $('#tt').onclick=async()=>{try{const j=await api('/translate',{method:'POST',body:JSON.stringify({q:[$('#src').value],target:$('#tgt').value})});$('#tout').textContent=j.data.translations[0]}catch(e){$('#tout').textContent='অনুবাদের জন্য Laravel API লাগবে: '+e.message}}};
+V.audit=()=>{$('#view').innerHTML=`<div class="pn"><div class="row"><button class="btn" id="rs">সব ডেমো ডাটা রিসেট</button></div><table><tr><th>কখন</th><th>কী</th><th>স্কোপ</th></tr>${S.audit.map(a=>`<tr><td>${a.at}</td><td>${esc(a.msg)}</td><td>${a.scope}</td></tr>`).join('')||'<tr><td colspan=3 class=mu>এখনো কিছু বদলানো হয়নি</td></tr>'}</table></div>`;
+ $('#rs').onclick=()=>{if(confirm('রিসেট?')){S=seedState();save('Reset');renderScope();render()}}};
+document.addEventListener('click',e=>{const t=e.target.dataset?.t;if(t){tab=t;location.hash=t;render()}});
+$('#sc').onchange=()=>{window._lv={};render()};
+$('#ping').onclick=async()=>{try{const j=await api('/countries?status=live&per_page=1');$('#mode').textContent='Live API ✓ '+j.meta.total+' live';$('#mode').className='tag ok'}catch(e){$('#mode').textContent='API error: '+e.message;$('#mode').className='tag bad'}};
+renderScope();render();
+</script></body></html>

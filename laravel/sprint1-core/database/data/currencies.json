@@ -1,0 +1,1070 @@
+[
+{
+"code": "AED",
+"numeric": "784",
+"name": "UAE Dirham",
+"symbol": "AED"
+},
+{
+"code": "AFN",
+"numeric": "971",
+"name": "Afghani",
+"symbol": "AFN"
+},
+{
+"code": "ALL",
+"numeric": "008",
+"name": "Lek",
+"symbol": "ALL"
+},
+{
+"code": "AMD",
+"numeric": "051",
+"name": "Armenian Dram",
+"symbol": "AMD"
+},
+{
+"code": "AOA",
+"numeric": "973",
+"name": "Kwanza",
+"symbol": "AOA"
+},
+{
+"code": "ARS",
+"numeric": "032",
+"name": "Argentine Peso",
+"symbol": "ARS"
+},
+{
+"code": "AUD",
+"numeric": "036",
+"name": "Australian Dollar",
+"symbol": "A$"
+},
+{
+"code": "AWG",
+"numeric": "533",
+"name": "Aruban Florin",
+"symbol": "AWG"
+},
+{
+"code": "AZN",
+"numeric": "944",
+"name": "Azerbaijan Manat",
+"symbol": "AZN"
+},
+{
+"code": "BAM",
+"numeric": "977",
+"name": "Convertible Mark",
+"symbol": "BAM"
+},
+{
+"code": "BBD",
+"numeric": "052",
+"name": "Barbados Dollar",
+"symbol": "BBD"
+},
+{
+"code": "BDT",
+"numeric": "050",
+"name": "Taka",
+"symbol": "BDT"
+},
+{
+"code": "BHD",
+"numeric": "048",
+"name": "Bahraini Dinar",
+"symbol": "BHD"
+},
+{
+"code": "BIF",
+"numeric": "108",
+"name": "Burundi Franc",
+"symbol": "BIF"
+},
+{
+"code": "BMD",
+"numeric": "060",
+"name": "Bermudian Dollar",
+"symbol": "BMD"
+},
+{
+"code": "BND",
+"numeric": "096",
+"name": "Brunei Dollar",
+"symbol": "BND"
+},
+{
+"code": "BOB",
+"numeric": "068",
+"name": "Boliviano",
+"symbol": "BOB"
+},
+{
+"code": "BOV",
+"numeric": "984",
+"name": "Mvdol",
+"symbol": "BOV"
+},
+{
+"code": "BRL",
+"numeric": "986",
+"name": "Brazilian Real",
+"symbol": "R$"
+},
+{
+"code": "BSD",
+"numeric": "044",
+"name": "Bahamian Dollar",
+"symbol": "BSD"
+},
+{
+"code": "BTN",
+"numeric": "064",
+"name": "Ngultrum",
+"symbol": "BTN"
+},
+{
+"code": "BWP",
+"numeric": "072",
+"name": "Pula",
+"symbol": "BWP"
+},
+{
+"code": "BYN",
+"numeric": "933",
+"name": "Belarusian Ruble",
+"symbol": "BYN"
+},
+{
+"code": "BZD",
+"numeric": "084",
+"name": "Belize Dollar",
+"symbol": "BZD"
+},
+{
+"code": "CAD",
+"numeric": "124",
+"name": "Canadian Dollar",
+"symbol": "CA$"
+},
+{
+"code": "CDF",
+"numeric": "976",
+"name": "Congolese Franc",
+"symbol": "CDF"
+},
+{
+"code": "CHE",
+"numeric": "947",
+"name": "WIR Euro",
+"symbol": "CHE"
+},
+{
+"code": "CHF",
+"numeric": "756",
+"name": "Swiss Franc",
+"symbol": "CHF"
+},
+{
+"code": "CHW",
+"numeric": "948",
+"name": "WIR Franc",
+"symbol": "CHW"
+},
+{
+"code": "CLF",
+"numeric": "990",
+"name": "Unidad de Fomento",
+"symbol": "CLF"
+},
+{
+"code": "CLP",
+"numeric": "152",
+"name": "Chilean Peso",
+"symbol": "CLP"
+},
+{
+"code": "CNY",
+"numeric": "156",
+"name": "Yuan Renminbi",
+"symbol": "CN\u00a5"
+},
+{
+"code": "COP",
+"numeric": "170",
+"name": "Colombian Peso",
+"symbol": "COP"
+},
+{
+"code": "COU",
+"numeric": "970",
+"name": "Unidad de Valor Real",
+"symbol": "COU"
+},
+{
+"code": "CRC",
+"numeric": "188",
+"name": "Costa Rican Colon",
+"symbol": "CRC"
+},
+{
+"code": "CUP",
+"numeric": "192",
+"name": "Cuban Peso",
+"symbol": "CUP"
+},
+{
+"code": "CVE",
+"numeric": "132",
+"name": "Cabo Verde Escudo",
+"symbol": "CVE"
+},
+{
+"code": "CZK",
+"numeric": "203",
+"name": "Czech Koruna",
+"symbol": "CZK"
+},
+{
+"code": "DJF",
+"numeric": "262",
+"name": "Djibouti Franc",
+"symbol": "DJF"
+},
+{
+"code": "DKK",
+"numeric": "208",
+"name": "Danish Krone",
+"symbol": "DKK"
+},
+{
+"code": "DOP",
+"numeric": "214",
+"name": "Dominican Peso",
+"symbol": "DOP"
+},
+{
+"code": "DZD",
+"numeric": "012",
+"name": "Algerian Dinar",
+"symbol": "DZD"
+},
+{
+"code": "EGP",
+"numeric": "818",
+"name": "Egyptian Pound",
+"symbol": "EGP"
+},
+{
+"code": "ERN",
+"numeric": "232",
+"name": "Nakfa",
+"symbol": "ERN"
+},
+{
+"code": "ETB",
+"numeric": "230",
+"name": "Ethiopian Birr",
+"symbol": "ETB"
+},
+{
+"code": "EUR",
+"numeric": "978",
+"name": "Euro",
+"symbol": "\u20ac"
+},
+{
+"code": "FJD",
+"numeric": "242",
+"name": "Fiji Dollar",
+"symbol": "FJD"
+},
+{
+"code": "FKP",
+"numeric": "238",
+"name": "Falkland Islands Pound",
+"symbol": "FKP"
+},
+{
+"code": "GBP",
+"numeric": "826",
+"name": "Pound Sterling",
+"symbol": "\u00a3"
+},
+{
+"code": "GEL",
+"numeric": "981",
+"name": "Lari",
+"symbol": "GEL"
+},
+{
+"code": "GHS",
+"numeric": "936",
+"name": "Ghana Cedi",
+"symbol": "GHS"
+},
+{
+"code": "GIP",
+"numeric": "292",
+"name": "Gibraltar Pound",
+"symbol": "GIP"
+},
+{
+"code": "GMD",
+"numeric": "270",
+"name": "Dalasi",
+"symbol": "GMD"
+},
+{
+"code": "GNF",
+"numeric": "324",
+"name": "Guinean Franc",
+"symbol": "GNF"
+},
+{
+"code": "GTQ",
+"numeric": "320",
+"name": "Quetzal",
+"symbol": "GTQ"
+},
+{
+"code": "GYD",
+"numeric": "328",
+"name": "Guyana Dollar",
+"symbol": "GYD"
+},
+{
+"code": "HKD",
+"numeric": "344",
+"name": "Hong Kong Dollar",
+"symbol": "HK$"
+},
+{
+"code": "HNL",
+"numeric": "340",
+"name": "Lempira",
+"symbol": "HNL"
+},
+{
+"code": "HTG",
+"numeric": "332",
+"name": "Gourde",
+"symbol": "HTG"
+},
+{
+"code": "HUF",
+"numeric": "348",
+"name": "Forint",
+"symbol": "HUF"
+},
+{
+"code": "IDR",
+"numeric": "360",
+"name": "Rupiah",
+"symbol": "IDR"
+},
+{
+"code": "ILS",
+"numeric": "376",
+"name": "New Israeli Sheqel",
+"symbol": "\u20aa"
+},
+{
+"code": "INR",
+"numeric": "356",
+"name": "Indian Rupee",
+"symbol": "\u20b9"
+},
+{
+"code": "IQD",
+"numeric": "368",
+"name": "Iraqi Dinar",
+"symbol": "IQD"
+},
+{
+"code": "IRR",
+"numeric": "364",
+"name": "Iranian Rial",
+"symbol": "IRR"
+},
+{
+"code": "ISK",
+"numeric": "352",
+"name": "Iceland Krona",
+"symbol": "ISK"
+},
+{
+"code": "JMD",
+"numeric": "388",
+"name": "Jamaican Dollar",
+"symbol": "JMD"
+},
+{
+"code": "JOD",
+"numeric": "400",
+"name": "Jordanian Dinar",
+"symbol": "JOD"
+},
+{
+"code": "JPY",
+"numeric": "392",
+"name": "Yen",
+"symbol": "\u00a5"
+},
+{
+"code": "KES",
+"numeric": "404",
+"name": "Kenyan Shilling",
+"symbol": "KES"
+},
+{
+"code": "KGS",
+"numeric": "417",
+"name": "Som",
+"symbol": "KGS"
+},
+{
+"code": "KHR",
+"numeric": "116",
+"name": "Riel",
+"symbol": "KHR"
+},
+{
+"code": "KMF",
+"numeric": "174",
+"name": "Comorian Franc",
+"symbol": "KMF"
+},
+{
+"code": "KPW",
+"numeric": "408",
+"name": "North Korean Won",
+"symbol": "KPW"
+},
+{
+"code": "KRW",
+"numeric": "410",
+"name": "Won",
+"symbol": "\u20a9"
+},
+{
+"code": "KWD",
+"numeric": "414",
+"name": "Kuwaiti Dinar",
+"symbol": "KWD"
+},
+{
+"code": "KYD",
+"numeric": "136",
+"name": "Cayman Islands Dollar",
+"symbol": "KYD"
+},
+{
+"code": "KZT",
+"numeric": "398",
+"name": "Tenge",
+"symbol": "KZT"
+},
+{
+"code": "LAK",
+"numeric": "418",
+"name": "Lao Kip",
+"symbol": "LAK"
+},
+{
+"code": "LBP",
+"numeric": "422",
+"name": "Lebanese Pound",
+"symbol": "LBP"
+},
+{
+"code": "LKR",
+"numeric": "144",
+"name": "Sri Lanka Rupee",
+"symbol": "LKR"
+},
+{
+"code": "LRD",
+"numeric": "430",
+"name": "Liberian Dollar",
+"symbol": "LRD"
+},
+{
+"code": "LSL",
+"numeric": "426",
+"name": "Loti",
+"symbol": "LSL"
+},
+{
+"code": "LYD",
+"numeric": "434",
+"name": "Libyan Dinar",
+"symbol": "LYD"
+},
+{
+"code": "MAD",
+"numeric": "504",
+"name": "Moroccan Dirham",
+"symbol": "MAD"
+},
+{
+"code": "MDL",
+"numeric": "498",
+"name": "Moldovan Leu",
+"symbol": "MDL"
+},
+{
+"code": "MGA",
+"numeric": "969",
+"name": "Malagasy Ariary",
+"symbol": "MGA"
+},
+{
+"code": "MKD",
+"numeric": "807",
+"name": "Denar",
+"symbol": "MKD"
+},
+{
+"code": "MMK",
+"numeric": "104",
+"name": "Kyat",
+"symbol": "MMK"
+},
+{
+"code": "MNT",
+"numeric": "496",
+"name": "Tugrik",
+"symbol": "MNT"
+},
+{
+"code": "MOP",
+"numeric": "446",
+"name": "Pataca",
+"symbol": "MOP"
+},
+{
+"code": "MRU",
+"numeric": "929",
+"name": "Ouguiya",
+"symbol": "MRU"
+},
+{
+"code": "MUR",
+"numeric": "480",
+"name": "Mauritius Rupee",
+"symbol": "MUR"
+},
+{
+"code": "MVR",
+"numeric": "462",
+"name": "Rufiyaa",
+"symbol": "MVR"
+},
+{
+"code": "MWK",
+"numeric": "454",
+"name": "Malawi Kwacha",
+"symbol": "MWK"
+},
+{
+"code": "MXN",
+"numeric": "484",
+"name": "Mexican Peso",
+"symbol": "MX$"
+},
+{
+"code": "MXV",
+"numeric": "979",
+"name": "Mexican Unidad de Inversion (UDI)",
+"symbol": "MXV"
+},
+{
+"code": "MYR",
+"numeric": "458",
+"name": "Malaysian Ringgit",
+"symbol": "MYR"
+},
+{
+"code": "MZN",
+"numeric": "943",
+"name": "Mozambique Metical",
+"symbol": "MZN"
+},
+{
+"code": "NAD",
+"numeric": "516",
+"name": "Namibia Dollar",
+"symbol": "NAD"
+},
+{
+"code": "NGN",
+"numeric": "566",
+"name": "Naira",
+"symbol": "NGN"
+},
+{
+"code": "NIO",
+"numeric": "558",
+"name": "Cordoba Oro",
+"symbol": "NIO"
+},
+{
+"code": "NOK",
+"numeric": "578",
+"name": "Norwegian Krone",
+"symbol": "NOK"
+},
+{
+"code": "NPR",
+"numeric": "524",
+"name": "Nepalese Rupee",
+"symbol": "NPR"
+},
+{
+"code": "NZD",
+"numeric": "554",
+"name": "New Zealand Dollar",
+"symbol": "NZ$"
+},
+{
+"code": "OMR",
+"numeric": "512",
+"name": "Rial Omani",
+"symbol": "OMR"
+},
+{
+"code": "PAB",
+"numeric": "590",
+"name": "Balboa",
+"symbol": "PAB"
+},
+{
+"code": "PEN",
+"numeric": "604",
+"name": "Sol",
+"symbol": "PEN"
+},
+{
+"code": "PGK",
+"numeric": "598",
+"name": "Kina",
+"symbol": "PGK"
+},
+{
+"code": "PHP",
+"numeric": "608",
+"name": "Philippine Peso",
+"symbol": "\u20b1"
+},
+{
+"code": "PKR",
+"numeric": "586",
+"name": "Pakistan Rupee",
+"symbol": "PKR"
+},
+{
+"code": "PLN",
+"numeric": "985",
+"name": "Zloty",
+"symbol": "PLN"
+},
+{
+"code": "PYG",
+"numeric": "600",
+"name": "Guarani",
+"symbol": "PYG"
+},
+{
+"code": "QAR",
+"numeric": "634",
+"name": "Qatari Rial",
+"symbol": "QAR"
+},
+{
+"code": "RON",
+"numeric": "946",
+"name": "Romanian Leu",
+"symbol": "RON"
+},
+{
+"code": "RSD",
+"numeric": "941",
+"name": "Serbian Dinar",
+"symbol": "RSD"
+},
+{
+"code": "RUB",
+"numeric": "643",
+"name": "Russian Ruble",
+"symbol": "RUB"
+},
+{
+"code": "RWF",
+"numeric": "646",
+"name": "Rwanda Franc",
+"symbol": "RWF"
+},
+{
+"code": "SAR",
+"numeric": "682",
+"name": "Saudi Riyal",
+"symbol": "SAR"
+},
+{
+"code": "SBD",
+"numeric": "090",
+"name": "Solomon Islands Dollar",
+"symbol": "SBD"
+},
+{
+"code": "SCR",
+"numeric": "690",
+"name": "Seychelles Rupee",
+"symbol": "SCR"
+},
+{
+"code": "SDG",
+"numeric": "938",
+"name": "Sudanese Pound",
+"symbol": "SDG"
+},
+{
+"code": "SEK",
+"numeric": "752",
+"name": "Swedish Krona",
+"symbol": "SEK"
+},
+{
+"code": "SGD",
+"numeric": "702",
+"name": "Singapore Dollar",
+"symbol": "SGD"
+},
+{
+"code": "SHP",
+"numeric": "654",
+"name": "Saint Helena Pound",
+"symbol": "SHP"
+},
+{
+"code": "SLE",
+"numeric": "925",
+"name": "Leone",
+"symbol": "SLE"
+},
+{
+"code": "SOS",
+"numeric": "706",
+"name": "Somali Shilling",
+"symbol": "SOS"
+},
+{
+"code": "SRD",
+"numeric": "968",
+"name": "Surinam Dollar",
+"symbol": "SRD"
+},
+{
+"code": "SSP",
+"numeric": "728",
+"name": "South Sudanese Pound",
+"symbol": "SSP"
+},
+{
+"code": "STN",
+"numeric": "930",
+"name": "Dobra",
+"symbol": "STN"
+},
+{
+"code": "SVC",
+"numeric": "222",
+"name": "El Salvador Colon",
+"symbol": "SVC"
+},
+{
+"code": "SYP",
+"numeric": "760",
+"name": "Syrian Pound",
+"symbol": "SYP"
+},
+{
+"code": "SZL",
+"numeric": "748",
+"name": "Lilangeni",
+"symbol": "SZL"
+},
+{
+"code": "THB",
+"numeric": "764",
+"name": "Baht",
+"symbol": "THB"
+},
+{
+"code": "TJS",
+"numeric": "972",
+"name": "Somoni",
+"symbol": "TJS"
+},
+{
+"code": "TMT",
+"numeric": "934",
+"name": "Turkmenistan New Manat",
+"symbol": "TMT"
+},
+{
+"code": "TND",
+"numeric": "788",
+"name": "Tunisian Dinar",
+"symbol": "TND"
+},
+{
+"code": "TOP",
+"numeric": "776",
+"name": "Pa\u2019anga",
+"symbol": "TOP"
+},
+{
+"code": "TRY",
+"numeric": "949",
+"name": "Turkish Lira",
+"symbol": "TRY"
+},
+{
+"code": "TTD",
+"numeric": "780",
+"name": "Trinidad and Tobago Dollar",
+"symbol": "TTD"
+},
+{
+"code": "TWD",
+"numeric": "901",
+"name": "New Taiwan Dollar",
+"symbol": "NT$"
+},
+{
+"code": "TZS",
+"numeric": "834",
+"name": "Tanzanian Shilling",
+"symbol": "TZS"
+},
+{
+"code": "UAH",
+"numeric": "980",
+"name": "Hryvnia",
+"symbol": "UAH"
+},
+{
+"code": "UGX",
+"numeric": "800",
+"name": "Uganda Shilling",
+"symbol": "UGX"
+},
+{
+"code": "USD",
+"numeric": "840",
+"name": "US Dollar",
+"symbol": "$"
+},
+{
+"code": "USN",
+"numeric": "997",
+"name": "US Dollar (Next day)",
+"symbol": "USN"
+},
+{
+"code": "UYI",
+"numeric": "940",
+"name": "Uruguay Peso en Unidades Indexadas (UI)",
+"symbol": "UYI"
+},
+{
+"code": "UYU",
+"numeric": "858",
+"name": "Peso Uruguayo",
+"symbol": "UYU"
+},
+{
+"code": "UYW",
+"numeric": "927",
+"name": "Unidad Previsional",
+"symbol": "UYW"
+},
+{
+"code": "UZS",
+"numeric": "860",
+"name": "Uzbekistan Sum",
+"symbol": "UZS"
+},
+{
+"code": "VED",
+"numeric": "926",
+"name": "Bol\u00edvar Soberano",
+"symbol": "VED"
+},
+{
+"code": "VES",
+"numeric": "928",
+"name": "Bol\u00edvar Soberano",
+"symbol": "VES"
+},
+{
+"code": "VND",
+"numeric": "704",
+"name": "Dong",
+"symbol": "\u20ab"
+},
+{
+"code": "VUV",
+"numeric": "548",
+"name": "Vatu",
+"symbol": "VUV"
+},
+{
+"code": "WST",
+"numeric": "882",
+"name": "Tala",
+"symbol": "WST"
+},
+{
+"code": "XAD",
+"numeric": "396",
+"name": "Arab Accounting Dinar",
+"symbol": "XAD"
+},
+{
+"code": "XAF",
+"numeric": "950",
+"name": "CFA Franc BEAC",
+"symbol": "FCFA"
+},
+{
+"code": "XAG",
+"numeric": "961",
+"name": "Silver",
+"symbol": "XAG"
+},
+{
+"code": "XAU",
+"numeric": "959",
+"name": "Gold",
+"symbol": "XAU"
+},
+{
+"code": "XBA",
+"numeric": "955",
+"name": "Bond Markets Unit European Composite Unit (EURCO)",
+"symbol": "XBA"
+},
+{
+"code": "XBB",
+"numeric": "956",
+"name": "Bond Markets Unit European Monetary Unit (E.M.U.-6)",
+"symbol": "XBB"
+},
+{
+"code": "XBC",
+"numeric": "957",
+"name": "Bond Markets Unit European Unit of Account 9 (E.U.A.-9)",
+"symbol": "XBC"
+},
+{
+"code": "XBD",
+"numeric": "958",
+"name": "Bond Markets Unit European Unit of Account 17 (E.U.A.-17)",
+"symbol": "XBD"
+},
+{
+"code": "XCD",
+"numeric": "951",
+"name": "East Caribbean Dollar",
+"symbol": "EC$"
+},
+{
+"code": "XCG",
+"numeric": "532",
+"name": "Caribbean Guilder",
+"symbol": "Cg."
+},
+{
+"code": "XDR",
+"numeric": "960",
+"name": "SDR (Special Drawing Right)",
+"symbol": "XDR"
+},
+{
+"code": "XOF",
+"numeric": "952",
+"name": "CFA Franc BCEAO",
+"symbol": "F\u202fCFA"
+},
+{
+"code": "XPD",
+"numeric": "964",
+"name": "Palladium",
+"symbol": "XPD"
+},
+{
+"code": "XPF",
+"numeric": "953",
+"name": "CFP Franc",
+"symbol": "CFPF"
+},
+{
+"code": "XPT",
+"numeric": "962",
+"name": "Platinum",
+"symbol": "XPT"
+},
+{
+"code": "XSU",
+"numeric": "994",
+"name": "Sucre",
+"symbol": "XSU"
+},
+{
+"code": "XTS",
+"numeric": "963",
+"name": "Codes specifically reserved for testing purposes",
+"symbol": "XTS"
+},
+{
+"code": "XUA",
+"numeric": "965",
+"name": "ADB Unit of Account",
+"symbol": "XUA"
+},
+{
+"code": "XXX",
+"numeric": "999",
+"name": "The codes assigned for transactions where no currency is involved",
+"symbol": "\u00a4"
+},
+{
+"code": "YER",
+"numeric": "886",
+"name": "Yemeni Rial",
+"symbol": "YER"
+},
+{
+"code": "ZAR",
+"numeric": "710",
+"name": "Rand",
+"symbol": "ZAR"
+},
+{
+"code": "ZMW",
+"numeric": "967",
+"name": "Zambian Kwacha",
+"symbol": "ZMW"
+},
+{
+"code": "ZWG",
+"numeric": "924",
+"name": "Zimbabwe Gold",
+"symbol": "ZWG"
+}
+]

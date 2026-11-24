@@ -37,3 +37,4 @@ use the editor.
 - Admin state (scope, overrides, policies, rates) is client-side in `AdminProvider` with localStorage until a backend is chosen — swap the provider's storage, not the pages.
 - `standalone/` builds the same pages into one offline HTML file (hash routing, `standalone/root.tsx` replaces the SSR root via alias); run `bun run build:standalone` — it is the demo deliverable until the Laravel backend exists, so keep pages free of server-only code.
 - Store access = Master switch ∧ country module ∧ plan group ∧ store toggle, computed only by `featureAccess()` in `src/lib/admin/plans.ts` — stores can never grant themselves what Master or the plan withholds.
+- Laravel sprint code lives in `laravel/<sprint>/` as drop-in files for the AleefMart repo (tables prefixed `core_`), tested in a throwaway Laravel app under /tmp; it is not part of the Vite build.
