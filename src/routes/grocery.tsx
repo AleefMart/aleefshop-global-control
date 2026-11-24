@@ -558,7 +558,7 @@ function Promotions({ api }: { api: Api }) {
 
 function PosDeliveries({ api }: { api: Api }) {
   const { state: s, setState } = api;
-  const list = s.sales.filter((x) => x.delivery);
+  const list = s.sales.filter((x) => x.delivery && !x.voided);
   const upd = (id: string, patch: Partial<NonNullable<GroceryState["sales"][number]["delivery"]>>) =>
     setState({ ...s, sales: s.sales.map((x) => (x.id === id && x.delivery ? { ...x, delivery: { ...x.delivery, ...patch } } : x)) });
   return (
@@ -677,7 +677,7 @@ function Returns({ api }: { api: Api }) {
   const [direct, setDirect] = useState(false); const [cust, setCust] = useState(""); const [pin, setPin] = useState("");
   const sale = s.sales.find((x) => x.id === saleId);
   const name = (id: string) => s.products.find((p) => p.id === id)?.name ?? id;
-  const hits = q ? s.sales.filter((x) => !x.exchangeOf && x.id.toLowerCase().includes(q.toLowerCase())).slice(0, 6) : [];
+  const hits = q ? s.sales.filter((x) => !x.exchangeOf && !x.voided && x.id.toLowerCase().includes(q.toLowerCase())).slice(0, 6) : [];
   const items = Object.entries(qty).filter(([, v]) => v > 0).map(([productId, v]) => ({ productId, qty: v }));
   const submit = () => {
     try {
