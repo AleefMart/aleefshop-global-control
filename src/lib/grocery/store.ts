@@ -5,7 +5,7 @@ import {
 } from "./engine";
 
 export type Sale = { id: string; at: string; lines: { productId: string; qty: number; net: number; cost: number; picks: { batchId: string; qty: number }[] }[]; total: number; vat: number; discount: number; pays: Payment[]; customerId?: string | undefined; pointsUsed: number; pointsEarned: number; cashier: StaffRole; returned: boolean;
-  registerId?: string; sessionId?: string; orderType?: "takeaway" | "home_delivery"; shipping?: number; returnedQty?: Record<string, number>;
+  registerId?: string | undefined; sessionId?: string | undefined; orderType?: "takeaway" | "home_delivery"; shipping?: number; returnedQty?: Record<string, number>;
   delivery?: { name: string; phone: string; address: string; area: string; distanceKm: number; status: DeliveryStatus; rider?: string | undefined } | undefined; exchangeOf?: string };
 export type PosRegister = { id: string; name: string; status: "active" | "inactive" };
 export type Session = { id: string; registerId: string; openedAt: string; closedAt?: string; opening: number; expected?: number; counted?: number; variance?: number; status: "open" | "closed"; role: StaffRole };
