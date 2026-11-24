@@ -32,7 +32,8 @@ use the editor.
 ## Project rules
 
 - Admin domain logic lives as pure functions in `src/lib/admin/*` (currency, geo, modules, rewards, settings, scope); pages only compose them — keeps money/points rules testable in `src/test/admin-rules.test.ts`.
-- All currency conversion goes through the AED base via `convert()`; never multiply rates ad hoc — one source of truth for multi-currency.
+- All currency conversion goes through the base currency (BDT) via `convert()`; never multiply rates ad hoc — one source of truth for multi-currency.
 - Country overrides layer on top of Global (`resolveRewardRules`, `resolveSetting`) and must never mutate Global; a non-editable Global setting locks countries.
 - Admin state (scope, overrides, policies, rates) is client-side in `AdminProvider` with localStorage until a backend is chosen — swap the provider's storage, not the pages.
 - `standalone/` builds the same pages into one offline HTML file (hash routing, `standalone/root.tsx` replaces the SSR root via alias); run `bun run build:standalone` — it is the demo deliverable until the Laravel backend exists, so keep pages free of server-only code.
+- Store access = Master switch ∧ country module ∧ plan group ∧ store toggle, computed only by `featureAccess()` in `src/lib/admin/plans.ts` — stores can never grant themselves what Master or the plan withholds.
