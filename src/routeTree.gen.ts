@@ -11,6 +11,7 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AddonsRouteImport } from './routes/addons'
+import { Route as AssistantRouteImport } from './routes/assistant'
 import { Route as CountriesRouteImport } from './routes/countries'
 import { Route as CurrencyRouteImport } from './routes/currency'
 import { Route as LanguagesRouteImport } from './routes/languages'
@@ -31,6 +32,11 @@ const IndexRoute = IndexRouteImport.update({
 const AddonsRoute = AddonsRouteImport.update({
   id: '/addons',
   path: '/addons',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AssistantRoute = AssistantRouteImport.update({
+  id: '/assistant',
+  path: '/assistant',
   getParentRoute: () => rootRouteImport,
 } as any)
 const CountriesRoute = CountriesRouteImport.update({
@@ -93,6 +99,7 @@ const WorkspaceModuleIdFeatureIdRoute =
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/addons': typeof AddonsRoute
+  '/assistant': typeof AssistantRoute
   '/countries': typeof CountriesRoute
   '/currency': typeof CurrencyRoute
   '/languages': typeof LanguagesRoute
@@ -108,6 +115,7 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/addons': typeof AddonsRoute
+  '/assistant': typeof AssistantRoute
   '/countries': typeof CountriesRoute
   '/currency': typeof CurrencyRoute
   '/languages': typeof LanguagesRoute
@@ -124,6 +132,7 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/addons': typeof AddonsRoute
+  '/assistant': typeof AssistantRoute
   '/countries': typeof CountriesRoute
   '/currency': typeof CurrencyRoute
   '/languages': typeof LanguagesRoute
@@ -141,6 +150,7 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/addons'
+    | '/assistant'
     | '/countries'
     | '/currency'
     | '/languages'
@@ -156,6 +166,7 @@ export interface FileRouteTypes {
   to:
     | '/'
     | '/addons'
+    | '/assistant'
     | '/countries'
     | '/currency'
     | '/languages'
@@ -171,6 +182,7 @@ export interface FileRouteTypes {
     | '__root__'
     | '/'
     | '/addons'
+    | '/assistant'
     | '/countries'
     | '/currency'
     | '/languages'
@@ -187,6 +199,7 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AddonsRoute: typeof AddonsRoute
+  AssistantRoute: typeof AssistantRoute
   CountriesRoute: typeof CountriesRoute
   CurrencyRoute: typeof CurrencyRoute
   LanguagesRoute: typeof LanguagesRoute
@@ -214,6 +227,13 @@ declare module '@tanstack/react-router' {
       path: '/addons'
       fullPath: '/addons'
       preLoaderRoute: typeof AddonsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/assistant': {
+      id: '/assistant'
+      path: '/assistant'
+      fullPath: '/assistant'
+      preLoaderRoute: typeof AssistantRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/countries': {
@@ -299,6 +319,7 @@ declare module '@tanstack/react-router' {
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AddonsRoute: AddonsRoute,
+  AssistantRoute: AssistantRoute,
   CountriesRoute: CountriesRoute,
   CurrencyRoute: CurrencyRoute,
   LanguagesRoute: LanguagesRoute,
