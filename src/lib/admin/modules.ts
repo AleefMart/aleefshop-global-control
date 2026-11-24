@@ -1,12 +1,5 @@
-export type ModuleId =
-  | "grocery"
-  | "pharmacy"
-  | "restaurant"
-  | "b2b"
-  | "ecommerce"
-  | "parcel"
-  | "fashion"
-  | "electronics";
+/** Business module id. Built-in engines below; Master Admin can create more at runtime. */
+export type ModuleId = string;
 
 export type Feature = { id: string; name: string; desc: string };
 export type CapabilityGroup = { id: string; name: string; features: Feature[] };
@@ -19,9 +12,13 @@ export type BusinessModule = {
   colorVar: string; // css var name
   tagline: string;
   groups: CapabilityGroup[];
+  /** Store categories under this module (e.g. Grocery → Supermarket, Hypermarket). */
+  categories: string[];
+  custom?: boolean;
 };
 
 const f = (id: string, name: string, desc: string): Feature => ({ id, name, desc });
+const g = (id: string, name: string, features: Feature[]): CapabilityGroup => ({ id, name, features });
 
 /** Shared by every ERP engine — appended to each module's sidebar. */
 export const COMMON_GROUP: CapabilityGroup = {
@@ -35,192 +32,313 @@ export const COMMON_GROUP: CapabilityGroup = {
   ],
 };
 
-export const MODULES: BusinessModule[] = [
-  {
-    id: "grocery", name: "Grocery ERP", short: "Grocery", icon: "basket", colorVar: "--mod-grocery",
+const FRESH = (p: string) => g(`${p}-fresh`, "Freshness & cold chain", [
+  f(`${p}-batch`, "Batch, catch & expiry", "Batch / catch date with FEFO picking"),
+  f(`${p}-cold`, "Cold-chain log", "Temperature checks from receiving to delivery"),
+  f(`${p}-markdown`, "Perishable markdown", "Auto price drop before expiry"),
+]);
+const MARINATION = (p: string) => g(`${p}-prep`, "Cutting & marination", [
+  f(`${p}-cuts`, "Cut & weight options", "Whole, curry cut, fillet with weight-based price"),
+  f(`${p}-marinade`, "Marination recipes", "Recipe master, spice mix and prep yield"),
+  f(`${p}-prep-queue`, "Prep queue", "Order-wise cutting and marination tickets"),
+]);
+const RIDE = (p: string, what: string) => g(`${p}-dispatch`, "Dispatch & fleet", [
+  f(`${p}-dispatch`, "Live dispatch", `Auto-assign the nearest ${what} by zone`),
+  f(`${p}-fare`, "Fare & surge rules", "Base + per-km + per-minute fare with surge by zone"),
+  f(`${p}-kyc`, "Driver KYC & documents", "Licence, vehicle papers and expiry alerts"),
+  f(`${p}-payout`, "Driver payouts", "Daily earnings, COD cash collection and settlement"),
+]);
+const SLOTS = (p: string, what: string) => g(`${p}-slots`, "Schedule & slots", [
+  f(`${p}-calendar`, "Calendar & slots", `Availability calendar for ${what}`),
+  f(`${p}-deposit`, "Deposit & cancellation", "Advance deposit, no-show and refund rules"),
+  f(`${p}-reminders`, "Reminders", "SMS / push reminders before the slot"),
+]);
+
+const BUILTIN: BusinessModule[] = [
+  { id: "grocery", name: "Grocery ERP (Super Markets)", short: "Grocery", icon: "basket", colorVar: "--mod-grocery",
     tagline: "Dual POS, fresh inventory and daily shopping rewards",
+    categories: ["Small grocery", "Supermarket", "Hypermarket", "Stationery", "Convenience store", "Organic store"],
     groups: [
-      { id: "pos", name: "POS & Retail", features: [
+      g("pos", "POS & Retail", [
         f("dual-pos", "Dual POS counter", "Unified counter + online POS with register sessions"),
         f("scale-billing", "Barcode & scale billing", "Weighted items, PLU codes and label printing"),
         f("hold-cart", "Hold & recall cart", "Park baskets at the counter and recall later"),
-      ]},
-      { id: "fresh", name: "Inventory & Freshness", features: [
+      ]),
+      g("fresh", "Inventory & Freshness", [
         f("batch-expiry", "Batch & expiry", "FEFO picking with product batches"),
         f("markdown", "Perishable markdown", "Auto price drop before expiry"),
         f("stock-transfer", "Warehouse stock transfer", "Move stock between warehouses and stores"),
-      ]},
-      { id: "procure", name: "Procurement", features: [
+      ]),
+      g("procure", "Procurement", [
         f("purchase-orders", "Supplier PO", "Purchase orders with approval flow"),
         f("grn", "GRN receiving", "Goods received notes against POs"),
         f("purchase-returns", "Purchase returns", "Return damaged or expired goods to suppliers"),
-      ]},
-      { id: "loyalty", name: "Customer & Loyalty", features: [
+      ]),
+      g("loyalty", "Customer & Loyalty", [
         f("daily-points", "Daily shopping points", "10-grade shopping reward distribution"),
         f("subscription-basket", "Subscription baskets", "Weekly or monthly repeat grocery orders"),
         f("flash-sales", "Flash sales", "Time-boxed deals per zone"),
-      ]},
-    ],
-  },
-  {
-    id: "pharmacy", name: "Pharmacy ERP", short: "Pharmacy", icon: "pill", colorVar: "--mod-pharmacy",
-    tagline: "Prescriptions, generics and compliance registers",
+      ]),
+    ] },
+  { id: "restaurant", name: "Food / Restaurant ERP", short: "Food", icon: "utensils", colorVar: "--mod-restaurant",
+    tagline: "Tables, kitchen tickets, recipes and food aggregators",
+    categories: ["Restaurant", "Cafe", "Bakery", "Grill shop", "Juice shop", "Cloud kitchen", "Sweets & dessert", "Home chef"],
     groups: [
-      { id: "dispense", name: "Dispensing", features: [
+      g("foh", "Front of house", [
+        f("table-mgmt", "Table & floor plan", "Tables, reservations and waiter assignment"),
+        f("qr-menu", "QR menu ordering", "Dine-in ordering from table QR"),
+        f("split-bill", "Split bill", "Split by item, seat or amount"),
+      ]),
+      g("menu", "Menu & recipes", [
+        f("recipe-costing", "Recipe costing", "Ingredient-level food cost"),
+        f("modifiers", "Add-ons & modifiers", "Variants, add-ons and combos"),
+        f("menu-schedule", "Menu schedule", "Breakfast, lunch and dinner menus"),
+      ]),
+      g("kitchen", "Kitchen production", [
+        f("kot", "Kitchen order tickets", "KOT routing per station"),
+        f("kds", "Kitchen display", "Live prep screen with timers"),
+        f("vat-mode", "VAT inclusive / exclusive", "Restaurant VAT mode per country"),
+      ]),
+      g("delivery", "Delivery & aggregators", [
+        f("aggregator", "Aggregator sync", "Menu and order sync with food apps"),
+        f("prep-eta", "Prep time ETA", "Rider pickup ETA from kitchen load"),
+      ]),
+    ] },
+  { id: "pharmacy", name: "Pharmacy ERP", short: "Pharmacy", icon: "pill", colorVar: "--mod-pharmacy",
+    tagline: "Prescriptions, generics and compliance registers",
+    categories: ["Retail pharmacy", "Hospital pharmacy", "Medical equipment", "Herbal / Unani", "Veterinary pharmacy"],
+    groups: [
+      g("dispense", "Dispensing", [
         f("prescriptions", "Prescription verify", "Upload, pharmacist review and approval"),
         f("generic-sub", "Generic substitution", "Suggest generic equivalents by molecule"),
         f("controlled-register", "Controlled drug register", "Schedule drug logbook"),
-      ]},
-      { id: "catalog", name: "Medicine catalog", features: [
+      ]),
+      g("catalog", "Medicine catalog", [
         f("generic-names", "Generic names", "Molecule master and brand mapping"),
         f("medicine-forms", "Medicine forms", "Tablet, syrup, injection and more"),
         f("allergy-check", "Allergy & interaction", "Warn on known allergies"),
-      ]},
-      { id: "compliance", name: "Compliance", features: [
+      ]),
+      g("compliance", "Compliance", [
         f("licence", "Licence & pharmacist", "Licence expiry and pharmacist on duty"),
-        f("batch-recall", "Batch recall", "Block and recall faulty batches"),
-        f("cold-chain", "Cold-chain log", "Temperature log for sensitive stock"),
-      ]},
-      { id: "care", name: "Patient care", features: [
-        f("refill", "Refill reminders", "Automatic chronic medicine reminders"),
-        f("pharmacy-holds", "Pharmacy holds", "Reserve medicine for pick-up"),
-        f("pharmacy-pos", "Pharmacy POS", "Dedicated pharmacy counter (PharmacyPosController)"),
-      ]},
-    ],
-  },
-  {
-    id: "restaurant", name: "Restaurant ERP", short: "Restaurant", icon: "utensils", colorVar: "--mod-restaurant",
-    tagline: "Tables, kitchen display and recipe costing",
+        f("batch-recall", "Batch recall", "Trace and recall a batch across stores"),
+      ]),
+    ] },
+  { id: "fish-seafood", name: "Fish, Seafood & Marination ERP", short: "Seafood", icon: "fish", colorVar: "--mod-seafood",
+    tagline: "Catch-date freshness, cutting options and marinated seafood",
+    categories: ["Fresh fish shop", "Seafood market", "Dry fish", "Frozen seafood", "Marinated seafood"],
+    groups: [FRESH("sea"), MARINATION("sea"), g("sea-source", "Sourcing", [
+      f("sea-auction", "Landing / auction buying", "Buy from fish landing centres with daily rates"),
+      f("sea-daily-rate", "Daily rate board", "Per-kg price board updated every morning"),
+    ])] },
+  { id: "meat", name: "Meat & Marination ERP", short: "Meat", icon: "beef", colorVar: "--mod-meat",
+    tagline: "Halal sourcing, cuts by weight and ready-to-cook marination",
+    categories: ["Butcher shop", "Poultry shop", "Mutton & beef", "Frozen meat", "Marinated / ready-to-cook"],
+    groups: [FRESH("meat"), MARINATION("meat"), g("meat-source", "Sourcing & compliance", [
+      f("meat-halal", "Halal certificate", "Supplier halal and slaughter certificates"),
+      f("meat-live-weight", "Live-to-dressed yield", "Track yield from live weight to sellable cuts"),
+    ])] },
+  { id: "vegetables-fruits", name: "Vegetables & Fruits ERP", short: "Veg & Fruits", icon: "apple", colorVar: "--mod-veg",
+    tagline: "Farm-to-door produce with grading and daily price",
+    categories: ["Vegetable shop", "Fruit shop", "Organic farm", "Wholesale mandi", "Dry fruits"],
+    groups: [FRESH("veg"), g("veg-grade", "Grading & farm", [
+      f("veg-grading", "Quality grading", "A/B/C grade with separate prices"),
+      f("veg-farmers", "Farmer sourcing", "Farmer ledger and direct purchase"),
+      f("veg-wastage", "Wastage tracking", "Daily spoilage write-off"),
+    ])] },
+  { id: "ecommerce", name: "Ecommerce Shopping ERP", short: "Ecommerce", icon: "store", colorVar: "--mod-ecommerce",
+    tagline: "Multi-vendor catalog, orders and marketplace growth",
+    categories: ["Fashion & lifestyle", "Electronics & gadgets", "Home & living", "Beauty & cosmetics", "Kids & toys", "Sports"],
     groups: [
-      { id: "foh", name: "Front of house", features: [
-        f("tables", "Table management", "Floor plan, reservations and table status"),
-        f("qr-menu", "QR menu ordering", "Dine-in ordering from the table"),
-        f("kds", "Kitchen display (KOT)", "Kitchen order tickets by station"),
-      ]},
-      { id: "menu", name: "Menu & recipes", features: [
-        f("menu-variations", "Menu variations", "Sizes, add-ons and combos"),
-        f("recipe-costing", "Recipe costing", "Ingredient cost and margin per dish"),
-        f("allergens", "Allergen tags", "Allergy labels per menu item"),
-      ]},
-      { id: "kitchen", name: "Kitchen production", features: [
-        f("production", "Production planning", "Batch prep and production runs"),
-        f("wastage", "Wastage log", "Track spoiled and returned food"),
-        f("restaurant-pos", "Restaurant POS & orders", "Restaurant POS, orders, menu (ResturentPosController)"),
-        f("production-report", "Production & restaurant reports", "Kitchen production and restaurant reports"),
-      ]},
-      { id: "delivery", name: "Delivery & aggregators", features: [
-        f("time-slots", "Delivery time slots", "Prep and delivery windows"),
-        f("aggregator", "Aggregator sync", "Sync menus with external apps"),
-      ]},
-    ],
-  },
-  {
-    id: "b2b", name: "B2B Wholesale ERP", short: "B2B", icon: "factory", colorVar: "--mod-b2b",
-    tagline: "Tier pricing, credit limits and route sales",
+      g("storefront", "Storefront", [
+        f("catalog", "Catalog & variants", "Products with size, color and variant stock"),
+        f("cms", "Store pages & banners", "Vendor storefront builder"),
+      ]),
+      g("orders", "Orders & fulfilment", [
+        f("order-flow", "Order workflow", "Pending → packed → shipped → delivered"),
+        f("returns", "Returns & refunds", "Return requests and refund to wallet"),
+      ]),
+      g("marketplace", "Marketplace", [
+        f("vendor-onboarding", "Vendor onboarding", "KYC and store approval"),
+        f("settlement", "Vendor settlement", "Commission deduction and payouts"),
+      ]),
+      g("growth", "Growth", [
+        f("coupons", "Coupons & campaigns", "Coupons, flash sale and cashback"),
+        f("reviews", "Ratings & reviews", "Product and store reviews"),
+      ]),
+    ] },
+  { id: "parcel", name: "Parcel & Courier ERP", short: "Parcel", icon: "truck", colorVar: "--mod-parcel",
+    tagline: "Bookings, hubs, weight pricing and COD settlement",
+    categories: ["Local courier", "Intercity courier", "International cargo", "Same-day delivery", "Document courier"],
     groups: [
-      { id: "trade", name: "Wholesale trade", features: [
-        f("tier-pricing", "Tier pricing", "Price breaks by quantity and buyer group"),
-        f("moq", "MOQ & carton rules", "Minimum order and pack sizes"),
-        f("rfq", "Bulk quotations (RFQ)", "Request and approve quotations"),
-      ]},
-      { id: "credit", name: "Credit & accounts", features: [
-        f("credit-limit", "Credit limit", "Buyer credit lines and terms"),
-        f("payment-allocation", "Payment allocations", "Allocate receipts to invoices"),
-        f("invoice-sequence", "Invoice sequences", "Country-compliant numbering"),
-      ]},
-      { id: "distribution", name: "Distribution", features: [
-        f("route-sales", "Route sales", "Field sales routes and beats"),
-        f("dispatch", "Warehouse dispatch", "Pick, pack and dispatch bulk orders"),
-      ]},
-      { id: "partners", name: "Partners", features: [
-        f("supplier-profiles", "Supplier profiles", "Supplier KYC and ratings"),
-        f("dealer-onboarding", "Dealer onboarding", "Dealer and distributor sign-up"),
-      ]},
-    ],
-  },
-  {
-    id: "ecommerce", name: "Multi-vendor Ecommerce", short: "Ecommerce", icon: "store", colorVar: "--mod-ecommerce",
-    tagline: "Marketplace storefronts, vendors and payouts",
+      g("booking", "Booking", [
+        f("parcel-booking", "Parcel booking", "Pickup request with weight and size"),
+        f("weight-pricing", "Weight-based charge", "Base charge + per-kg + COD fee"),
+      ]),
+      g("network", "Network", [
+        f("hubs", "Hubs & branches", "Hub, branch and route master"),
+        f("tracking", "Tracking", "Scan events and live tracking"),
+      ]),
+      g("settlement", "Settlement", [
+        f("cod-settlement", "COD settlement", "Collect COD and pay merchants"),
+      ]),
+    ] },
+  { id: "delivery-rider", name: "Delivery Rider ERP", short: "Rider", icon: "bike", colorVar: "--mod-rider",
+    tagline: "Rider fleet for food, grocery and parcel drops",
+    categories: ["Bicycle rider", "Motorbike rider", "Van delivery", "Freelance rider"],
+    groups: [RIDE("rider", "rider"), g("rider-perf", "Performance", [
+      f("rider-shifts", "Shifts & attendance", "Shift booking and check-in by zone"),
+      f("rider-rating", "Rating & incentives", "Per-drop bonus and rating-based incentives"),
+    ])] },
+  { id: "personal-shopper", name: "Personal Shopper ERP", short: "Shopper", icon: "shopping-bag", colorVar: "--mod-shopper",
+    tagline: "Buy-for-me orders from any shop with receipt proof",
+    categories: ["Grocery shopper", "Market errand", "Gift shopper", "Cross-border shopper"],
+    groups: [g("shopper-orders", "Shopping requests", [
+      f("shopper-list", "Shopping list orders", "Customer list with budget and substitutions"),
+      f("shopper-receipt", "Receipt proof", "Photo receipt and actual-price reconciliation"),
+      f("shopper-fee", "Service fee rules", "Fee by basket size, distance and urgency"),
+    ]), RIDE("shopper", "shopper")] },
+  { id: "passenger-ride", name: "Passenger Ride ERP", short: "Ride", icon: "car", colorVar: "--mod-ride",
+    tagline: "Bike, car and CNG rides with zone-based fares",
+    categories: ["Bike ride", "Car ride", "CNG / Auto", "Premium car", "Airport transfer"],
+    groups: [RIDE("ride", "driver"), g("ride-safety", "Safety", [
+      f("ride-sos", "SOS & trip share", "Emergency button and live trip sharing"),
+      f("ride-promo", "Ride promos", "First-ride and zone promos"),
+    ])] },
+  { id: "car-rental", name: "Car Rental ERP", short: "Car Rental", icon: "key", colorVar: "--mod-rental",
+    tagline: "Fleet, hourly/daily rental and damage deposit",
+    categories: ["Self-drive", "With driver", "Wedding car", "Microbus / Hiace", "Truck & pickup"],
+    groups: [SLOTS("rental", "vehicles"), g("rental-fleet", "Fleet", [
+      f("rental-fleet", "Vehicle fleet", "Vehicles, papers, service schedule"),
+      f("rental-damage", "Damage & deposit", "Check-out/in photos and deposit deduction"),
+      f("rental-mileage", "Mileage pricing", "Hourly, daily and per-km plans"),
+    ])] },
+  { id: "services", name: "Services Provider ERP", short: "Services", icon: "wrench", colorVar: "--mod-services",
+    tagline: "Home services, technicians and job cards",
+    categories: ["Home cleaning", "Electrician", "Plumber", "AC repair", "Beauty at home", "Pest control"],
+    groups: [SLOTS("svc", "service providers"), g("svc-jobs", "Jobs", [
+      f("svc-jobcard", "Job cards", "Quote, job card and completion sign-off"),
+      f("svc-providers", "Provider verification", "Skills, NID and background check"),
+      f("svc-materials", "Materials billing", "Parts used added to the final bill"),
+    ])] },
+  { id: "b2b", name: "B2B Wholesale ERP", short: "B2B", icon: "factory", colorVar: "--mod-b2b",
+    tagline: "Wholesale price tiers, credit and distribution",
+    categories: ["Wholesaler", "Distributor", "Manufacturer", "Importer", "Dealer"],
     groups: [
-      { id: "storefront", name: "Storefront", features: [
-        f("variants", "Product variants", "Size, colour and option matrix"),
-        f("bundles", "Product bundles", "Bundle offers across items"),
-        f("banners", "Banners & campaigns", "Module-wise banners per zone"),
-      ]},
-      { id: "orders", name: "Orders & fulfilment", features: [
-        f("shipments", "Shipments", "Carrier booking and labels"),
-        f("refunds", "Refunds & returns", "Return reasons and refund approvals"),
-        f("order-status", "Order status tracking", "Status history timeline"),
-      ]},
-      { id: "marketplace", name: "Marketplace", features: [
-        f("vendor-onboarding", "Vendor onboarding", "Seller KYC and approval"),
-        f("commission-plans", "Commission plans", "Commission or subscription per seller"),
-        f("vendor-payouts", "Vendor payouts", "Disbursements and withdrawals"),
-      ]},
-      { id: "growth", name: "Growth", features: [
-        f("coupons", "Coupons", "Coupons by country, zone and store"),
-        f("affiliate", "Affiliate links", "Affiliate tracking and payouts"),
-        f("wishlists", "Wishlists", "Customer wishlists and alerts"),
-      ]},
-    ],
-  },
-  {
-    id: "parcel", name: "Parcel & Courier", short: "Parcel", icon: "truck", colorVar: "--mod-parcel",
-    tagline: "Bookings, branches, cargo and COD remittance",
-    groups: [
-      { id: "booking", name: "Booking", features: [
-        f("parcel-categories", "Parcel categories", "Size, weight and type pricing"),
-        f("pickup", "Pickup scheduling", "Pickup slots and riders"),
-        f("instructions", "Delivery instructions", "Handling and drop-off notes"),
-      ]},
-      { id: "network", name: "Network", features: [
-        f("branches", "Courier branches", "Hub and branch network"),
-        f("cargo", "Cargo manifests", "Line-haul cargo and items"),
-        f("tracking", "Tracking events", "Scan events and live tracking"),
-      ]},
-      { id: "settlement", name: "Settlement", features: [
-        f("cod-remit", "COD remittance", "Cash-on-delivery collection and remittance"),
-        f("courier-payments", "Courier payments", "Allocate courier payments"),
-      ]},
-    ],
-  },
-  {
-    id: "fashion", name: "Fashion & Lifestyle", short: "Fashion", icon: "shirt", colorVar: "--mod-fashion",
-    tagline: "Size matrix, lookbooks and seasonal drops",
-    groups: [
-      { id: "catalog", name: "Catalog", features: [
-        f("size-matrix", "Size & colour matrix", "Variant grid per style"),
-        f("lookbooks", "Lookbooks", "Curated outfits and collections"),
-      ]},
-      { id: "retail", name: "Retail", features: [
-        f("try-buy", "Try & buy", "Doorstep trial with partial returns"),
-        f("exchanges", "Exchanges", "Size exchanges without refund"),
-      ]},
-      { id: "merch", name: "Merchandising", features: [
-        f("drops", "Seasonal drops", "Scheduled collection launches"),
-        f("markdown-planner", "Markdown planner", "End-of-season price plan"),
-      ]},
-    ],
-  },
-  {
-    id: "electronics", name: "Electronics & Gadgets", short: "Electronics", icon: "cpu", colorVar: "--mod-electronics",
-    tagline: "Serial tracking, warranty and EMI",
-    groups: [
-      { id: "catalog", name: "Catalog", features: [
-        f("spec-compare", "Spec sheets & compare", "Structured specs and comparison"),
-        f("serial-imei", "Serial / IMEI tracking", "Unit-level serial tracking"),
-      ]},
-      { id: "after-sales", name: "After sales", features: [
-        f("warranty", "Warranty registry", "Warranty registration and claims"),
-        f("repairs", "Repair tickets", "Service centre tickets"),
-      ]},
-      { id: "finance", name: "Finance", features: [
-        f("emi", "EMI plans", "Instalment plans by bank"),
-        f("trade-in", "Trade-in", "Device trade-in valuation"),
-      ]},
-    ],
-  },
+      g("trade", "Wholesale trade", [
+        f("tier-pricing", "Tier pricing", "MOQ and slab-wise prices"),
+        f("rfq", "RFQ & quotation", "Request for quote and negotiation"),
+      ]),
+      g("credit", "Credit & accounts", [
+        f("credit-limit", "Credit limit", "Customer credit limit and ageing"),
+        f("invoices", "Credit invoices", "Due tracking and statements"),
+      ]),
+      g("distribution", "Distribution", [
+        f("routes", "Sales routes", "Route-wise retailer visits"),
+      ]),
+    ] },
+  { id: "buy-sell", name: "Buy & Sell ERP", short: "Buy & Sell", icon: "repeat", colorVar: "--mod-buysell",
+    tagline: "Classified listings for new and used goods",
+    categories: ["Used mobiles", "Vehicles", "Property", "Furniture", "Jobs", "Pets"],
+    groups: [g("bs-listing", "Listings", [
+      f("bs-post", "Post ad", "Ad posting with photos and condition"),
+      f("bs-boost", "Ad boost & featured", "Paid boost by zone and category"),
+      f("bs-chat", "Buyer–seller chat", "In-app chat with offer"),
+      f("bs-moderation", "Ad moderation", "Approve, reject and report spam"),
+    ])] },
+  { id: "auction", name: "Auction ERP", short: "Auction", icon: "gavel", colorVar: "--mod-auction",
+    tagline: "Timed and live auctions with bid deposits",
+    categories: ["Livestock / Qurbani", "Vehicles", "Antiques & art", "Surplus stock", "Property"],
+    groups: [g("auc-lots", "Lots & bidding", [
+      f("auc-lots", "Lots & reserve price", "Lot catalog with reserve and start price"),
+      f("auc-bidding", "Live & timed bidding", "Bid increments, auto-bid and anti-sniping"),
+      f("auc-deposit", "Bid deposit", "Refundable deposit before bidding"),
+      f("auc-settle", "Winner settlement", "Invoice winner and release deposits"),
+    ])] },
+  { id: "appointment", name: "Appointment ERP", short: "Appointment", icon: "calendar-clock", colorVar: "--mod-appointment",
+    tagline: "Doctors, salons and consultants by time slot",
+    categories: ["Doctor / clinic", "Salon & spa", "Consultant", "Lawyer", "Tutor", "Diagnostic lab"],
+    groups: [SLOTS("appt", "practitioners"), g("appt-records", "Records", [
+      f("appt-queue", "Queue & token", "Walk-in token and live queue"),
+      f("appt-records", "Visit records", "Notes, prescriptions and follow-ups"),
+      f("appt-tele", "Video consultation", "Online consultation link"),
+    ])] },
+  { id: "booking", name: "Booking ERP", short: "Booking", icon: "ticket", colorVar: "--mod-booking",
+    tagline: "Hotels, events, tickets and venues",
+    categories: ["Hotel & resort", "Event hall", "Bus / launch ticket", "Tour package", "Sports turf"],
+    groups: [SLOTS("book", "rooms, seats and venues"), g("book-inventory", "Inventory", [
+      f("book-rooms", "Rooms & seats", "Room types, seat maps and capacity"),
+      f("book-rates", "Seasonal rates", "Weekend, season and holiday pricing"),
+      f("book-checkin", "Check-in / e-ticket", "QR e-ticket and check-in scan"),
+    ])] },
+  { id: "digital", name: "Digital Products ERP", short: "Digital", icon: "download", colorVar: "--mod-digital",
+    tagline: "Instant delivery of codes, files and subscriptions",
+    categories: ["Gift cards & top-up", "Software licence", "E-books & courses", "Game credits", "Templates"],
+    groups: [g("dig-delivery", "Delivery", [
+      f("dig-keys", "Key / code inventory", "Upload codes, auto-deliver on payment"),
+      f("dig-files", "Secure downloads", "Expiring download links and limits"),
+      f("dig-subs", "Recurring subscriptions", "Monthly digital plans"),
+      f("dig-fraud", "Fraud check", "Velocity and card-risk checks before delivery"),
+    ])] },
+  { id: "library", name: "Library / Book Shop ERP", short: "Books", icon: "book", colorVar: "--mod-library",
+    tagline: "Book catalog, ISBN, lending and pre-orders",
+    categories: ["Book shop", "Library", "Academic books", "Islamic books", "Used books"],
+    groups: [g("lib-catalog", "Catalog", [
+      f("lib-isbn", "ISBN catalog", "Author, publisher, edition and ISBN lookup"),
+      f("lib-preorder", "Pre-orders", "Upcoming titles with pre-order"),
+    ]), g("lib-lending", "Lending", [
+      f("lib-members", "Members", "Membership cards and plans"),
+      f("lib-issue", "Issue & return", "Due dates and late fines"),
+    ])] },
 ];
+
+/** Live registry: built-ins plus Master-Admin-created modules (see syncModuleRegistry). */
+export const MODULES: BusinessModule[] = BUILTIN.map((m) => ({ ...m }));
+export const BUILTIN_MODULE_IDS = BUILTIN.map((m) => m.id);
+
+export type CustomModuleInput = {
+  name: string;
+  short?: string;
+  tagline?: string;
+  templateId?: string | null;
+  categories: string[];
+};
+
+export function slugify(s: string): string {
+  return s.toLowerCase().trim().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
+}
+
+export function cleanCategories(list: string[]): string[] {
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const raw of list) {
+    const c = raw.trim();
+    if (c && !seen.has(c.toLowerCase())) { seen.add(c.toLowerCase()); out.push(c); }
+  }
+  return out;
+}
+
+/** New module copies the capability groups of a template engine (or none); ERP core + common are always added. */
+export function buildCustomModule(input: CustomModuleInput, existingIds: string[]): BusinessModule {
+  const base = slugify(input.name) || "module";
+  let id = base;
+  for (let i = 2; existingIds.includes(id); i++) id = `${base}-${i}`;
+  const tpl = BUILTIN.find((m) => m.id === input.templateId);
+  return {
+    id, name: input.name.trim(), short: (input.short?.trim() || input.name.trim()).slice(0, 14),
+    icon: tpl?.icon ?? "store", colorVar: tpl?.colorVar ?? "--mod-custom",
+    tagline: input.tagline?.trim() || (tpl ? `Built on ${tpl.short} engine` : "Custom business engine"),
+    groups: tpl ? structuredClone(tpl.groups) : [],
+    categories: cleanCategories(input.categories), custom: true,
+  };
+}
+
+/** Rebuild the live registry from built-ins + custom modules + extra categories, without mutating BUILTIN. */
+export function syncModuleRegistry(custom: BusinessModule[], extraCategories: Record<string, string[]>) {
+  const next = [...BUILTIN, ...custom].map((m) => ({
+    ...m, categories: cleanCategories([...m.categories, ...(extraCategories[m.id] ?? [])]),
+  }));
+  MODULES.splice(0, MODULES.length, ...next);
+}
 
 export function getModule(id: string | null | undefined): BusinessModule | undefined {
   return MODULES.find((m) => m.id === id);

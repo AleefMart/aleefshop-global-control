@@ -74,3 +74,26 @@ describe("scope filters", () => {
     expect(res).toHaveLength(0);
   });
 });
+
+import { buildCustomModule, MODULES as REG, syncModuleRegistry } from "@/lib/admin/modules";
+
+describe("business module registry", () => {
+  it("ships 20 built-in business modules", () => {
+    syncModuleRegistry([], {});
+    expect(REG.length).toBe(20);
+  });
+  it("custom module copies template groups and gets a unique id", () => {
+    const m = buildCustomModule({ name: "Grocery", templateId: "grocery", categories: ["A", "a", " B "] }, ["grocery"]);
+    expect(m.id).toBe("grocery-2");
+    expect(m.categories).toEqual(["A", "B"]);
+    expect(m.groups.length).toBe(REG.find((x) => x.id === "grocery")!.groups.length);
+  });
+  it("extra categories add to a module without touching built-ins", () => {
+    syncModuleRegistry([], { grocery: ["Hypermarket", "Kiosk"] });
+    const cats = REG.find((x) => x.id === "grocery")!.categories;
+    expect(cats.filter((c) => c === "Hypermarket").length).toBe(1);
+    expect(cats).toContain("Kiosk");
+    syncModuleRegistry([], {});
+    expect(REG.find((x) => x.id === "grocery")!.categories).not.toContain("Kiosk");
+  });
+});

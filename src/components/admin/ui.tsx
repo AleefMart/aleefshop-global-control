@@ -1,29 +1,19 @@
 import type { ReactNode } from "react";
 import {
-  ShoppingBasket, Cpu, Factory, Pill, Shirt, Store as StoreIcon, Truck, UtensilsCrossed, type LucideIcon,
+  ShoppingBasket, Cpu, Fish, Beef, Apple, Bike, ShoppingBag, Car, KeyRound, Wrench, Repeat, Gavel, CalendarClock, Ticket, Download, BookOpen, Factory, Pill, Shirt, Store as StoreIcon, Truck, UtensilsCrossed, type LucideIcon,
 } from "lucide-react";
 
 import { cn } from "@/lib/utils";
-import type { BusinessModule, ModuleId } from "@/lib/admin/modules";
+import { MODULES, type BusinessModule, type ModuleId } from "@/lib/admin/modules";
 
 const ICONS: Record<string, LucideIcon> = {
   basket: ShoppingBasket, pill: Pill, utensils: UtensilsCrossed, factory: Factory, store: StoreIcon, truck: Truck, shirt: Shirt, cpu: Cpu,
+  fish: Fish, beef: Beef, apple: Apple, bike: Bike, "shopping-bag": ShoppingBag, car: Car, key: KeyRound, wrench: Wrench,
+  repeat: Repeat, gavel: Gavel, "calendar-clock": CalendarClock, ticket: Ticket, download: Download, book: BookOpen,
 };
 
-const MOD_TEXT: Record<ModuleId, string> = {
-  grocery: "text-mod-grocery", pharmacy: "text-mod-pharmacy", restaurant: "text-mod-restaurant", b2b: "text-mod-b2b",
-  ecommerce: "text-mod-ecommerce", parcel: "text-mod-parcel", fashion: "text-mod-fashion", electronics: "text-mod-electronics",
-};
-const MOD_BG: Record<ModuleId, string> = {
-  grocery: "bg-mod-grocery/15 border-mod-grocery/30", pharmacy: "bg-mod-pharmacy/15 border-mod-pharmacy/30",
-  restaurant: "bg-mod-restaurant/15 border-mod-restaurant/30", b2b: "bg-mod-b2b/15 border-mod-b2b/30",
-  ecommerce: "bg-mod-ecommerce/15 border-mod-ecommerce/30", parcel: "bg-mod-parcel/15 border-mod-parcel/30",
-  fashion: "bg-mod-fashion/15 border-mod-fashion/30", electronics: "bg-mod-electronics/15 border-mod-electronics/30",
-};
+const modColor = (id: ModuleId) => `var(${MODULES.find((m) => m.id === id)?.colorVar ?? "--mod-custom"})`;
 
-export function moduleText(id: ModuleId) {
-  return MOD_TEXT[id];
-}
 
 export function ModuleBadge({ m, off, size = "md" }: { m: BusinessModule; off?: boolean; size?: "sm" | "md" | "lg" }) {
   const Icon = ICONS[m.icon] ?? StoreIcon;
@@ -35,8 +25,9 @@ export function ModuleBadge({ m, off, size = "md" }: { m: BusinessModule; off?: 
       className={cn(
         "inline-flex shrink-0 items-center justify-center rounded-md border",
         box,
-        off ? "border-border bg-muted text-muted-foreground/50" : cn(MOD_BG[m.id], MOD_TEXT[m.id]),
+        off && "border-border bg-muted text-muted-foreground/50",
       )}
+      style={off ? undefined : { color: modColor(m.id), background: `color-mix(in oklch, ${modColor(m.id)} 15%, transparent)`, borderColor: `color-mix(in oklch, ${modColor(m.id)} 30%, transparent)` }}
     >
       <Icon className={ic} />
     </span>

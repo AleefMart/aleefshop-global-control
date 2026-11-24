@@ -32,19 +32,23 @@ export type Store = {
   commissionModel: "commission" | "subscription";
 };
 
-const NAMES: Record<ModuleId, string[]> = {
+const NAMES: Record<string, string[]> = {
   grocery: ["Fresh Basket", "Daily Mart", "Green Bazaar", "Harvest Hub"],
   pharmacy: ["CarePlus Pharmacy", "MediTrust", "Shifa Chemist"],
   restaurant: ["Spice Route Kitchen", "Tandoor House", "Saffron Bowl", "Grill Theory"],
   b2b: ["Wholesale Hub", "Prime Traders", "Bulk Depot"],
   ecommerce: ["Trend Bazaar", "CartNest", "Urban Shelf"],
   parcel: ["SwiftDrop Courier", "Parcel Point"],
-  fashion: ["Loom & Thread", "Silk Lane"],
-  electronics: ["Volt Gadgets", "Circuit City"],
+  "fish-seafood": ["Sea Catch", "Bay Fresh Fish"], meat: ["Halal Meat House", "Prime Cuts"],
+  "vegetables-fruits": ["Farm Fresh", "Green Orchard"], "delivery-rider": ["Rider Hub"], "personal-shopper": ["ShopForMe"],
+  "passenger-ride": ["City Ride"], "car-rental": ["Drive Easy Rentals"], services: ["HomeFix Services"],
+  "buy-sell": ["Bazaar Classifieds"], auction: ["Bid House"], appointment: ["CareSlot Clinic"], booking: ["StayBook"],
+  digital: ["Digi Vault"], library: ["Page Turner Books"],
 };
 
-const AVG_TICKET_BDT: Record<ModuleId, number> = {
-  grocery: 95, pharmacy: 70, restaurant: 55, b2b: 1400, ecommerce: 180, parcel: 25, fashion: 160, electronics: 620,
+const AVG_TICKET_BDT: Record<string, number> = {
+  grocery: 95, pharmacy: 70, restaurant: 55, b2b: 1400, ecommerce: 180, parcel: 25, "fish-seafood": 120, meat: 150, "vegetables-fruits": 40, "delivery-rider": 20,
+  "personal-shopper": 90, "passenger-ride": 12, "car-rental": 300, services: 85, "buy-sell": 200, auction: 900, appointment: 45, booking: 260, digital: 30, library: 22,
 };
 
 function buildStores(): Store[] {
@@ -59,9 +63,9 @@ function buildStores(): Store[] {
           for (let i = 0; i < n; i++) {
             const h = hash(`${a.id}#${i}`);
             const module = c.modules[(offset + i) % c.modules.length]!;
-            const names = NAMES[module];
+            const names = NAMES[module] ?? ["Store"];
             const orders = Math.round((120 + (h % 900)) * scale);
-            const gmvBDT = orders * AVG_TICKET_BDT[module] * 33.46 * (0.8 + ((h >> 8) % 40) / 100);
+            const gmvBDT = orders * (AVG_TICKET_BDT[module] ?? 100) * 33.46 * (0.8 + ((h >> 8) % 40) / 100);
             out.push({
               id: `${a.id}-s${i}`,
               name: `${a.name} ${names[(h >> 4) % names.length]}`,

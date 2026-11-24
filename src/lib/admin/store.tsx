@@ -3,7 +3,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState, t
 import { DEFAULT_RATES, type RateTable } from "./currency";
 import { getCountry, type CountryStatus } from "./geo";
 import { translate, LANGUAGES, type Lang, type TKey } from "./i18n";
-import type { ModuleId } from "./modules";
+import { syncModuleRegistry, type BusinessModule, type ModuleId } from "./modules";
 import { SEED_ZONES, type Zone } from "./network";
 import { SEED_PLANS, type Plan, type StoreControl } from "./plans";
 import {
@@ -37,6 +37,8 @@ type Data = {
   plans: Plan[];
   storePlans: Record<string, string>; // storeId -> planId (unset = seeded)
   storeControls: Record<string, StoreControl>;
+  customModules: BusinessModule[];
+  moduleCategories: Record<string, string[]>; // extra store categories per module
   audit: AuditEntry[];
 };
 
@@ -60,6 +62,8 @@ const seed = (): Data => ({
   plans: structuredClone(SEED_PLANS),
   storePlans: {},
   storeControls: {},
+  customModules: [],
+  moduleCategories: {},
   audit: [],
 });
 
@@ -124,6 +128,9 @@ export function AdminProvider({ children }: { children: ReactNode }) {
       return { ...d, scope: s };
     });
   }, []);
+
+  // Keep the live module registry in step before children render.
+  useMemo(() => syncModuleRegistry(data.customModules, data.moduleCategories), [data.customModules, data.moduleCategories]);
 
   const value = useMemo<Ctx>(
     () => ({

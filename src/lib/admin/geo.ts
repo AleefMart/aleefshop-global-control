@@ -42,7 +42,10 @@ function build(code: string, raw: RawRegion[]): Region[] {
   });
 }
 
-const ALL: ModuleId[] = ["grocery", "pharmacy", "restaurant", "b2b", "ecommerce", "parcel", "fashion", "electronics"];
+const ALL: ModuleId[] = [
+  "grocery", "restaurant", "pharmacy", "fish-seafood", "meat", "vegetables-fruits", "ecommerce", "parcel", "delivery-rider",
+  "personal-shopper", "passenger-ride", "car-rental", "services", "b2b", "buy-sell", "auction", "appointment", "booking", "digital", "library",
+];
 
 export const COUNTRIES: Country[] = [
   {
@@ -59,7 +62,7 @@ export const COUNTRIES: Country[] = [
   {
     code: "AE", name: "United Arab Emirates", flag: "🇦🇪", region: "Middle East", currency: "AED",
     languages: ["ar", "en"], timezones: ["Asia/Dubai"], status: "live", plan: "scale",
-    level1: "Emirate", level2: "City", modules: ["grocery", "pharmacy", "restaurant", "b2b", "ecommerce", "parcel", "electronics"],
+    level1: "Emirate", level2: "City", modules: ["grocery", "pharmacy", "restaurant", "b2b", "ecommerce", "parcel", "digital", "delivery-rider", "services"],
     regions: build("AE", [
       ["Dubai", [["Dubai", ["Deira", "Al Barsha", "JLT"]]]],
       ["Sharjah", [["Sharjah", ["Al Nahda", "Muwaileh"]]]],
@@ -69,7 +72,7 @@ export const COUNTRIES: Country[] = [
   {
     code: "SA", name: "Saudi Arabia", flag: "🇸🇦", region: "Middle East", currency: "SAR",
     languages: ["ar", "en"], timezones: ["Asia/Riyadh"], status: "live", plan: "scale",
-    level1: "Province", level2: "City", modules: ["grocery", "pharmacy", "restaurant", "b2b", "ecommerce", "parcel", "fashion"],
+    level1: "Province", level2: "City", modules: ["grocery", "pharmacy", "restaurant", "b2b", "ecommerce", "parcel", "fish-seafood", "meat", "vegetables-fruits"],
     regions: build("SA", [
       ["Riyadh", [["Riyadh", ["Olaya", "Al Malaz"]]]],
       ["Makkah", [["Jeddah", ["Al Rawdah", "Al Hamra"]], ["Makkah", ["Al Aziziyah"]]]],
@@ -79,7 +82,7 @@ export const COUNTRIES: Country[] = [
   {
     code: "IN", name: "India", flag: "🇮🇳", region: "South Asia", currency: "INR",
     languages: ["hi", "en"], timezones: ["Asia/Kolkata", "Asia/Calcutta"], status: "live", plan: "growth",
-    level1: "State", level2: "City", modules: ["grocery", "pharmacy", "restaurant", "ecommerce", "electronics"],
+    level1: "State", level2: "City", modules: ["grocery", "pharmacy", "restaurant", "ecommerce", "digital", "delivery-rider", "services"],
     regions: build("IN", [
       ["Maharashtra", [["Mumbai", ["Andheri", "Bandra"]], ["Pune", ["Kothrud"]]]],
       ["Karnataka", [["Bengaluru", ["Indiranagar", "Whitefield"]]]],
@@ -98,7 +101,7 @@ export const COUNTRIES: Country[] = [
   {
     code: "MY", name: "Malaysia", flag: "🇲🇾", region: "Southeast Asia", currency: "MYR",
     languages: ["ms", "en"], timezones: ["Asia/Kuala_Lumpur"], status: "live", plan: "growth",
-    level1: "State", level2: "City", modules: ["grocery", "pharmacy", "restaurant", "ecommerce", "fashion"],
+    level1: "State", level2: "City", modules: ["grocery", "pharmacy", "restaurant", "ecommerce", "fish-seafood", "meat", "vegetables-fruits"],
     regions: build("MY", [
       ["Selangor", [["Shah Alam", ["Section 7"]], ["Petaling Jaya", ["SS2"]]]],
       ["Kuala Lumpur", [["Kuala Lumpur", ["Bukit Bintang", "Bangsar"]]]],
@@ -125,13 +128,13 @@ export const COUNTRIES: Country[] = [
   {
     code: "GB", name: "United Kingdom", flag: "🇬🇧", region: "Europe", currency: "GBP",
     languages: ["en", "bn"], timezones: ["Europe/London"], status: "live", plan: "growth",
-    level1: "Nation", level2: "City", modules: ["grocery", "restaurant", "ecommerce", "fashion"],
+    level1: "Nation", level2: "City", modules: ["grocery", "restaurant", "ecommerce", "fish-seafood", "meat", "vegetables-fruits"],
     regions: build("GB", [["England", [["London", ["Camden", "Whitechapel", "Croydon"]], ["Manchester", ["Ancoats"]]]]]),
   },
   {
     code: "US", name: "United States", flag: "🇺🇸", region: "North America", currency: "USD",
     languages: ["en"], timezones: ["America/New_York", "America/Chicago", "America/Los_Angeles"], status: "pilot", plan: "starter",
-    level1: "State", level2: "City", modules: ["grocery", "ecommerce", "electronics"],
+    level1: "State", level2: "City", modules: ["grocery", "ecommerce", "digital", "delivery-rider", "services"],
     regions: build("US", [["New York", [["New York City", ["Queens", "Brooklyn"]]]], ["Texas", [["Houston", ["Sugar Land"]]]]]),
   },
   {
