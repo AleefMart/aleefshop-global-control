@@ -28,3 +28,10 @@ use the editor.
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
+
+## Project rules
+
+- Admin domain logic lives as pure functions in `src/lib/admin/*` (currency, geo, modules, rewards, settings, scope); pages only compose them — keeps money/points rules testable in `src/test/admin-rules.test.ts`.
+- All currency conversion goes through the AED base via `convert()`; never multiply rates ad hoc — one source of truth for multi-currency.
+- Country overrides layer on top of Global (`resolveRewardRules`, `resolveSetting`) and must never mutate Global; a non-editable Global setting locks countries.
+- Admin state (scope, overrides, policies, rates) is client-side in `AdminProvider` with localStorage until a backend is chosen — swap the provider's storage, not the pages.

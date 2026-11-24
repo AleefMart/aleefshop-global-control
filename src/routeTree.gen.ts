@@ -10,33 +10,194 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as AddonsRouteImport } from './routes/addons'
+import { Route as CountriesRouteImport } from './routes/countries'
+import { Route as CurrencyRouteImport } from './routes/currency'
+import { Route as LanguagesRouteImport } from './routes/languages'
+import { Route as ModulesRouteImport } from './routes/modules'
+import { Route as ReportsRouteImport } from './routes/reports'
+import { Route as RewardsRouteImport } from './routes/rewards'
+import { Route as SettingsRouteImport } from './routes/settings'
+import { Route as StoresRouteImport } from './routes/stores'
+import { Route as ZonesRouteImport } from './routes/zones'
+import { Route as WorkspaceModuleIdIndexRouteImport } from './routes/workspace/$moduleId/index'
+import { Route as WorkspaceModuleIdFeatureIdRouteImport } from './routes/workspace/$moduleId/$featureId'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AddonsRoute = AddonsRouteImport.update({
+  id: '/addons',
+  path: '/addons',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const CountriesRoute = CountriesRouteImport.update({
+  id: '/countries',
+  path: '/countries',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const CurrencyRoute = CurrencyRouteImport.update({
+  id: '/currency',
+  path: '/currency',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const LanguagesRoute = LanguagesRouteImport.update({
+  id: '/languages',
+  path: '/languages',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ModulesRoute = ModulesRouteImport.update({
+  id: '/modules',
+  path: '/modules',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ReportsRoute = ReportsRouteImport.update({
+  id: '/reports',
+  path: '/reports',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const RewardsRoute = RewardsRouteImport.update({
+  id: '/rewards',
+  path: '/rewards',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SettingsRoute = SettingsRouteImport.update({
+  id: '/settings',
+  path: '/settings',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const StoresRoute = StoresRouteImport.update({
+  id: '/stores',
+  path: '/stores',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ZonesRoute = ZonesRouteImport.update({
+  id: '/zones',
+  path: '/zones',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const WorkspaceModuleIdIndexRoute = WorkspaceModuleIdIndexRouteImport.update({
+  id: '/workspace/$moduleId/',
+  path: '/workspace/$moduleId/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const WorkspaceModuleIdFeatureIdRoute =
+  WorkspaceModuleIdFeatureIdRouteImport.update({
+    id: '/workspace/$moduleId/$featureId',
+    path: '/workspace/$moduleId/$featureId',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/addons': typeof AddonsRoute
+  '/countries': typeof CountriesRoute
+  '/currency': typeof CurrencyRoute
+  '/languages': typeof LanguagesRoute
+  '/modules': typeof ModulesRoute
+  '/reports': typeof ReportsRoute
+  '/rewards': typeof RewardsRoute
+  '/settings': typeof SettingsRoute
+  '/stores': typeof StoresRoute
+  '/zones': typeof ZonesRoute
+  '/workspace/$moduleId/$featureId': typeof WorkspaceModuleIdFeatureIdRoute
+  '/workspace/$moduleId/': typeof WorkspaceModuleIdIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/addons': typeof AddonsRoute
+  '/countries': typeof CountriesRoute
+  '/currency': typeof CurrencyRoute
+  '/languages': typeof LanguagesRoute
+  '/modules': typeof ModulesRoute
+  '/reports': typeof ReportsRoute
+  '/rewards': typeof RewardsRoute
+  '/settings': typeof SettingsRoute
+  '/stores': typeof StoresRoute
+  '/zones': typeof ZonesRoute
+  '/workspace/$moduleId/$featureId': typeof WorkspaceModuleIdFeatureIdRoute
+  '/workspace/$moduleId': typeof WorkspaceModuleIdIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/addons': typeof AddonsRoute
+  '/countries': typeof CountriesRoute
+  '/currency': typeof CurrencyRoute
+  '/languages': typeof LanguagesRoute
+  '/modules': typeof ModulesRoute
+  '/reports': typeof ReportsRoute
+  '/rewards': typeof RewardsRoute
+  '/settings': typeof SettingsRoute
+  '/stores': typeof StoresRoute
+  '/zones': typeof ZonesRoute
+  '/workspace/$moduleId/$featureId': typeof WorkspaceModuleIdFeatureIdRoute
+  '/workspace/$moduleId/': typeof WorkspaceModuleIdIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/'
+  fullPaths:
+    | '/'
+    | '/addons'
+    | '/countries'
+    | '/currency'
+    | '/languages'
+    | '/modules'
+    | '/reports'
+    | '/rewards'
+    | '/settings'
+    | '/stores'
+    | '/zones'
+    | '/workspace/$moduleId/$featureId'
+    | '/workspace/$moduleId/'
   fileRoutesByTo: FileRoutesByTo
-  to: '/'
-  id: '__root__' | '/'
+  to:
+    | '/'
+    | '/addons'
+    | '/countries'
+    | '/currency'
+    | '/languages'
+    | '/modules'
+    | '/reports'
+    | '/rewards'
+    | '/settings'
+    | '/stores'
+    | '/zones'
+    | '/workspace/$moduleId/$featureId'
+    | '/workspace/$moduleId'
+  id:
+    | '__root__'
+    | '/'
+    | '/addons'
+    | '/countries'
+    | '/currency'
+    | '/languages'
+    | '/modules'
+    | '/reports'
+    | '/rewards'
+    | '/settings'
+    | '/stores'
+    | '/zones'
+    | '/workspace/$moduleId/$featureId'
+    | '/workspace/$moduleId/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  AddonsRoute: typeof AddonsRoute
+  CountriesRoute: typeof CountriesRoute
+  CurrencyRoute: typeof CurrencyRoute
+  LanguagesRoute: typeof LanguagesRoute
+  ModulesRoute: typeof ModulesRoute
+  ReportsRoute: typeof ReportsRoute
+  RewardsRoute: typeof RewardsRoute
+  SettingsRoute: typeof SettingsRoute
+  StoresRoute: typeof StoresRoute
+  ZonesRoute: typeof ZonesRoute
+  WorkspaceModuleIdFeatureIdRoute: typeof WorkspaceModuleIdFeatureIdRoute
+  WorkspaceModuleIdIndexRoute: typeof WorkspaceModuleIdIndexRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -48,11 +209,107 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/addons': {
+      id: '/addons'
+      path: '/addons'
+      fullPath: '/addons'
+      preLoaderRoute: typeof AddonsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/countries': {
+      id: '/countries'
+      path: '/countries'
+      fullPath: '/countries'
+      preLoaderRoute: typeof CountriesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/currency': {
+      id: '/currency'
+      path: '/currency'
+      fullPath: '/currency'
+      preLoaderRoute: typeof CurrencyRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/languages': {
+      id: '/languages'
+      path: '/languages'
+      fullPath: '/languages'
+      preLoaderRoute: typeof LanguagesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/modules': {
+      id: '/modules'
+      path: '/modules'
+      fullPath: '/modules'
+      preLoaderRoute: typeof ModulesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/reports': {
+      id: '/reports'
+      path: '/reports'
+      fullPath: '/reports'
+      preLoaderRoute: typeof ReportsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/rewards': {
+      id: '/rewards'
+      path: '/rewards'
+      fullPath: '/rewards'
+      preLoaderRoute: typeof RewardsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/settings': {
+      id: '/settings'
+      path: '/settings'
+      fullPath: '/settings'
+      preLoaderRoute: typeof SettingsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/stores': {
+      id: '/stores'
+      path: '/stores'
+      fullPath: '/stores'
+      preLoaderRoute: typeof StoresRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/zones': {
+      id: '/zones'
+      path: '/zones'
+      fullPath: '/zones'
+      preLoaderRoute: typeof ZonesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/workspace/$moduleId/': {
+      id: '/workspace/$moduleId/'
+      path: '/workspace/$moduleId'
+      fullPath: '/workspace/$moduleId/'
+      preLoaderRoute: typeof WorkspaceModuleIdIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/workspace/$moduleId/$featureId': {
+      id: '/workspace/$moduleId/$featureId'
+      path: '/workspace/$moduleId/$featureId'
+      fullPath: '/workspace/$moduleId/$featureId'
+      preLoaderRoute: typeof WorkspaceModuleIdFeatureIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  AddonsRoute: AddonsRoute,
+  CountriesRoute: CountriesRoute,
+  CurrencyRoute: CurrencyRoute,
+  LanguagesRoute: LanguagesRoute,
+  ModulesRoute: ModulesRoute,
+  ReportsRoute: ReportsRoute,
+  RewardsRoute: RewardsRoute,
+  SettingsRoute: SettingsRoute,
+  StoresRoute: StoresRoute,
+  ZonesRoute: ZonesRoute,
+  WorkspaceModuleIdFeatureIdRoute: WorkspaceModuleIdFeatureIdRoute,
+  WorkspaceModuleIdIndexRoute: WorkspaceModuleIdIndexRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
