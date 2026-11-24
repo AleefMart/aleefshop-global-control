@@ -1,17 +1,23 @@
 import { useCallback, useEffect, useState } from "react";
 import {
-  applyPicks, cartTotals, earnPoints, fefoAllocate, poStatus, redeem, settle,
-  type Batch, type CartLine, type Customer, type Movement, type OrderStatus, type Payment, type POLine, type POStatus, type Product, type Promo, type StaffRole,
+  applyPicks, cartTotals, deliveryCharge, earnPoints, exchangeBalance, fefoAllocate, pointsToReverse, poStatus, redeem, returnableQty, returnLineValue, settle,
+  type Batch, type DeliveryStatus, type DeliveryTier, type CartLine, type Customer, type Movement, type OrderStatus, type Payment, type POLine, type POStatus, type Product, type Promo, type StaffRole,
 } from "./engine";
 
-export type Sale = { id: string; at: string; lines: { productId: string; qty: number; net: number; cost: number; picks: { batchId: string; qty: number }[] }[]; total: number; vat: number; discount: number; pays: Payment[]; customerId?: string | undefined; pointsUsed: number; pointsEarned: number; cashier: StaffRole; returned: boolean };
+export type Sale = { id: string; at: string; lines: { productId: string; qty: number; net: number; cost: number; picks: { batchId: string; qty: number }[] }[]; total: number; vat: number; discount: number; pays: Payment[]; customerId?: string | undefined; pointsUsed: number; pointsEarned: number; cashier: StaffRole; returned: boolean;
+  registerId?: string; sessionId?: string; orderType?: "takeaway" | "home_delivery"; shipping?: number; returnedQty?: Record<string, number>;
+  delivery?: { name: string; phone: string; address: string; area: string; distanceKm: number; status: DeliveryStatus; rider?: string | undefined } | undefined; exchangeOf?: string };
+export type PosRegister = { id: string; name: string; status: "active" | "inactive" };
+export type Session = { id: string; registerId: string; openedAt: string; closedAt?: string; opening: number; expected?: number; counted?: number; variance?: number; status: "open" | "closed"; role: StaffRole };
+export type SaleReturn = { id: string; at: string; saleId?: string | undefined; items: { productId: string; qty: number; value: number }[]; value: number; exchangeSaleId?: string | undefined; balance: number; mode: "cash" | "wallet"; customerId?: string | undefined; pointsReversed: number; pointsRestored: number };
 export type Supplier = { id: string; name: string; phone: string; payable: number };
 export type PO = { id: string; supplierId: string; status: POStatus; lines: POLine[]; at: string };
 export type OnlineOrder = { id: string; customer: string; slot: string; total: number; status: OrderStatus; substitution?: string | undefined };
-export type Register = { open: boolean; opening: number; cashSales: number; cashRefunds: number; history: { at: string; expected: number; counted: number; variance: number }[] };
+export type Register = { registerId?: string; sessionId?: string; open: boolean; opening: number; cashSales: number; cashRefunds: number; history: { at: string; expected: number; counted: number; variance: number }[] };
 export type GroceryState = {
   products: Product[]; batches: Batch[]; moves: Movement[]; promos: Promo[]; customers: Customer[]; suppliers: Supplier[];
   pos: PO[]; sales: Sale[]; orders: OnlineOrder[]; register: Register; role: StaffRole; earnPct: number; nearDays: number; slots: { id: string; label: string; capacity: number }[];
+  registers: PosRegister[]; sessions: Session[]; returns: SaleReturn[]; deliveryTiers: DeliveryTier[]; managerPin: string;
 };
 
 const d = (offset: number) => new Date(Date.now() + offset * 86400000).toISOString().slice(0, 10);
@@ -56,20 +62,25 @@ export function seed(): GroceryState {
     slots: [{ id: "sl1", label: "Today 10:00–12:00", capacity: 3 }, { id: "sl2", label: "Today 16:00–18:00", capacity: 2 }, { id: "sl3", label: "Tomorrow 10:00–12:00", capacity: 4 }],
     register: { open: false, opening: 0, cashSales: 0, cashRefunds: 0, history: [] },
     role: "owner", earnPct: 1, nearDays: 7,
+    registers: [{ id: "reg1", name: "Counter 1", status: "active" }, { id: "reg2", name: "Counter 2 (Express)", status: "active" }],
+    sessions: [], returns: [], managerPin: "1234",
+    deliveryTiers: [{ from: 0, to: 3, charge: 40 }, { from: 3, to: 8, charge: 80 }, { from: 8, to: 15, charge: 150 }],
   };
 }
 
-const KEY = "aleefshop-grocery-store-v1";
+const KEY = "aleefshop-grocery-store-v2";
 let n = 0;
 export const uid = (p: string) => `${p}-${Date.now().toString(36)}${(n++).toString(36)}`;
 
-export function checkout(s: GroceryState, cart: CartLine[], opts: { cartDiscount: number; pays: Payment[]; customerId?: string | undefined; pointsRequested: number }): { state: GroceryState; sale: Sale; change: number } {
+export function checkout(s: GroceryState, cart: CartLine[], opts: { cartDiscount: number; pays: Payment[]; customerId?: string | undefined; pointsRequested: number; delivery?: Omit<NonNullable<Sale["delivery"]>, "status"> | undefined }): { state: GroceryState; sale: Sale; change: number } {
   if (!s.register.open) throw new Error("register-closed");
   const t = today();
   const totals = cartTotals(cart, s.products, s.promos, t, opts.cartDiscount);
   const customer = s.customers.find((c) => c.id === opts.customerId);
   const r = customer ? redeem(customer.points, opts.pointsRequested, totals.total) : { points: 0, value: 0 };
-  const due = Math.round((totals.total - r.value) * 100) / 100;
+  const shipping = opts.delivery ? deliveryCharge(opts.delivery.distanceKm, s.deliveryTiers) : 0;
+  if (opts.delivery && (!opts.delivery.name || !opts.delivery.phone || !opts.delivery.address)) throw new Error("delivery-details-required");
+  const due = Math.round((totals.total - r.value + shipping) * 100) / 100;
   const st = settle(due, opts.pays, customer);
   let batches = s.batches;
   const id = uid("INV");
@@ -82,7 +93,9 @@ export function checkout(s: GroceryState, cart: CartLine[], opts: { cartDiscount
   });
   const earned = customer ? earnPoints(due - st.credit, s.earnPct) : 0;
   const cashIn = opts.pays.filter((p) => p.method === "cash").reduce((x, p) => x + p.amount, 0) - st.change;
-  const sale: Sale = { id, at: new Date().toISOString(), lines, total: due, vat: totals.vat, discount: totals.discount, pays: opts.pays, customerId: customer?.id, pointsUsed: r.points, pointsEarned: earned, cashier: s.role, returned: false };
+  const sale: Sale = { id, at: new Date().toISOString(), lines, total: due, vat: totals.vat, discount: totals.discount, pays: opts.pays, customerId: customer?.id, pointsUsed: r.points, pointsEarned: earned, cashier: s.role, returned: false,
+    registerId: s.register.registerId, sessionId: s.register.sessionId, orderType: opts.delivery ? "home_delivery" : "takeaway", shipping, returnedQty: {},
+    delivery: opts.delivery ? { ...opts.delivery, status: "pending" } : undefined };
   return {
     sale, change: st.change,
     state: {
@@ -95,7 +108,7 @@ export function checkout(s: GroceryState, cart: CartLine[], opts: { cartDiscount
 
 export function refund(s: GroceryState, saleId: string): GroceryState {
   const sale = s.sales.find((x) => x.id === saleId);
-  if (!sale || sale.returned) throw new Error("not-refundable");
+  if (!sale || sale.returned || Object.keys(sale.returnedQty ?? {}).length) throw new Error("not-refundable");
   let batches = s.batches;
   const moves: Movement[] = [];
   sale.lines.forEach((l) => { batches = applyPicks(batches, l.picks, 1); l.picks.forEach((p) => moves.push({ id: uid("mv"), at: new Date().toISOString(), productId: l.productId, batchId: p.batchId, qty: p.qty, type: "return", ref: sale.id })); });
@@ -103,9 +116,112 @@ export function refund(s: GroceryState, saleId: string): GroceryState {
   const credit = sale.pays.filter((p) => p.method === "credit").reduce((x, p) => x + p.amount, 0);
   return {
     ...s, batches, moves: [...moves, ...s.moves],
-    sales: s.sales.map((x) => (x.id === saleId ? { ...x, returned: true } : x)),
+    sales: s.sales.map((x) => (x.id === saleId ? { ...x, returned: true, returnedQty: Object.fromEntries(x.lines.map((l) => [l.productId, l.qty])) } : x)),
     customers: s.customers.map((c) => (c.id === sale.customerId ? { ...c, points: c.points + sale.pointsUsed - sale.pointsEarned, credit: Math.max(0, c.credit - credit) } : c)),
     register: { ...s.register, cashRefunds: s.register.cashRefunds + Math.min(cash, sale.total) },
+  };
+}
+
+export function openSession(s: GroceryState, registerId: string, opening: number): GroceryState {
+  if (s.register.open) throw new Error("session-already-open");
+  const reg = s.registers.find((r) => r.id === registerId);
+  if (!reg || reg.status !== "active") throw new Error("register-inactive");
+  if (opening < 0) throw new Error("bad-opening");
+  const id = uid("SES");
+  return { ...s, sessions: [{ id, registerId, openedAt: new Date().toISOString(), opening, status: "open", role: s.role }, ...s.sessions],
+    register: { ...s.register, open: true, registerId, sessionId: id, opening, cashSales: 0, cashRefunds: 0 } };
+}
+
+export function closeSession(s: GroceryState, counted: number, expected: number, variance: number): GroceryState {
+  return { ...s,
+    sessions: s.sessions.map((x) => (x.id === s.register.sessionId ? { ...x, status: "closed", closedAt: new Date().toISOString(), counted, expected, variance } : x)),
+    register: { open: false, opening: 0, cashSales: 0, cashRefunds: 0, history: [{ at: new Date().toISOString(), counted, expected, variance }, ...s.register.history] } };
+}
+
+export type ReturnInput = { saleId?: string | undefined; items: { productId: string; qty: number }[]; exchange: CartLine[]; mode: "cash" | "wallet"; customerId?: string | undefined; managerPin?: string | undefined };
+
+/** Partial return / exchange against an invoice, or a manager-approved direct return without invoice. */
+export function processReturn(s: GroceryState, inp: ReturnInput): { state: GroceryState; ret: SaleReturn } {
+  const t = today(); const now = new Date().toISOString();
+  const sale = inp.saleId ? s.sales.find((x) => x.id === inp.saleId) : undefined;
+  if (inp.saleId && !sale) throw new Error("invoice-not-found");
+  const customerId = sale ? sale.customerId : inp.customerId;
+  if (sale && inp.customerId && sale.customerId !== inp.customerId) throw new Error("walk-in-invoice-customer-mismatch");
+  if (!sale) {
+    if (!customerId) throw new Error("direct-return-needs-customer");
+    if (inp.managerPin !== s.managerPin) throw new Error("manager-pin-required");
+  }
+  const items = inp.items.filter((i) => i.qty > 0);
+  if (!items.length) throw new Error("return-cart-empty");
+  let batches = s.batches; const moves: Movement[] = []; const id = uid("RET");
+  const returnedQty = { ...(sale?.returnedQty ?? {}) };
+  const priced = items.map((it) => {
+    let value: number;
+    if (sale) {
+      const line = sale.lines.find((l) => l.productId === it.productId);
+      if (!line) throw new Error("item-not-on-invoice");
+      const avail = returnableQty(line.qty, returnedQty[it.productId] ?? 0);
+      if (it.qty > avail + 1e-9) throw new Error(`exceeds-returnable:${avail}`);
+      value = returnLineValue(line.net, line.qty, it.qty);
+      returnedQty[it.productId] = (returnedQty[it.productId] ?? 0) + it.qty;
+      let left = it.qty; const back: { batchId: string; qty: number }[] = [];
+      for (const pk of line.picks) { if (left <= 0) break; const q = Math.min(pk.qty, left); back.push({ batchId: pk.batchId, qty: q }); left -= q; }
+      batches = applyPicks(batches, back, 1);
+      back.forEach((b) => moves.push({ id: uid("mv"), at: now, productId: it.productId, batchId: b.batchId, qty: b.qty, type: "return", ref: id }));
+    } else {
+      const p = s.products.find((x) => x.id === it.productId);
+      if (!p) throw new Error("unknown-product");
+      value = Math.round(p.price * it.qty * 100) / 100;
+      const b = batches.filter((x) => x.productId === p.id && x.expiry >= t).sort((a, c) => c.expiry.localeCompare(a.expiry))[0];
+      if (b) batches = applyPicks(batches, [{ batchId: b.id, qty: it.qty }], 1);
+      else { const nb = { id: uid("B"), productId: p.id, qty: it.qty, cost: p.cost, expiry: t, received: t }; batches = [...batches, nb]; }
+      moves.push({ id: uid("mv"), at: now, productId: p.id, batchId: b?.id ?? "new", qty: it.qty, type: "return", ref: id });
+    }
+    return { ...it, value };
+  });
+  const value = Math.round(priced.reduce((a, x) => a + x.value, 0) * 100) / 100;
+  if (value <= 0) throw new Error("return-total-zero");
+
+  let exSale: Sale | undefined;
+  if (inp.exchange.length) {
+    const ex = cartTotals(inp.exchange, s.products, s.promos, t, 0);
+    const exId = uid("INV");
+    const lines = ex.lines.map((l) => {
+      const picks = fefoAllocate(batches, l.productId, l.qty, t);
+      batches = applyPicks(batches, picks, -1);
+      picks.forEach((pk) => moves.push({ id: uid("mv"), at: now, productId: l.productId, batchId: pk.batchId, qty: -pk.qty, type: "sale", ref: exId }));
+      return { productId: l.productId, qty: l.qty, net: l.net, cost: picks.reduce((x, pk) => x + pk.qty * pk.cost, 0), picks };
+    });
+    exSale = { id: exId, at: now, lines, total: ex.total, vat: ex.vat, discount: ex.discount, pays: [], customerId, pointsUsed: 0, pointsEarned: 0, cashier: s.role, returned: false, registerId: s.register.registerId, sessionId: s.register.sessionId, orderType: "takeaway", shipping: 0, returnedQty: {}, exchangeOf: id };
+  }
+  const balance = exchangeBalance(exSale?.total ?? 0, value);
+  const customer = s.customers.find((c) => c.id === customerId);
+  if ((balance !== 0 && inp.mode === "cash") || balance > 0) { if (!s.register.open) throw new Error("open-register-required-for-cash"); }
+  if (balance < 0 && inp.mode === "wallet" && !customer) throw new Error("store-credit-needs-customer");
+  if (exSale && balance > 0) exSale.pays = [{ method: "cash", amount: balance }];
+
+  // Loyalty: reverse earned points proportionally; restore redeemed points proportionally.
+  const reversed = sale && customer ? pointsToReverse(sale.pointsEarned, sale.total, value) : 0;
+  const restored = sale ? pointsToReverse(sale.pointsUsed, sale.total, value) : 0;
+  if (customer && customer.points + restored < reversed) throw new Error("points-already-spent");
+  // Refund first settles any customer credit (due) on that invoice.
+  const saleCredit = sale ? sale.pays.filter((p) => p.method === "credit").reduce((a, p) => a + p.amount, 0) : 0;
+  const refundAmt = Math.max(0, -balance);
+  const offsetDue = customer ? Math.min(refundAmt, saleCredit, customer.credit) : 0;
+  const payout = Math.round((refundAmt - offsetDue) * 100) / 100;
+
+  const ret: SaleReturn = { id, at: now, saleId: sale?.id, items: priced, value, exchangeSaleId: exSale?.id, balance, mode: inp.mode, customerId, pointsReversed: reversed, pointsRestored: restored };
+  const fully = sale ? sale.lines.every((l) => (returnedQty[l.productId] ?? 0) >= l.qty - 1e-9) : false;
+  return {
+    ret,
+    state: {
+      ...s, batches, moves: [...moves, ...s.moves], returns: [ret, ...s.returns],
+      sales: [...(exSale ? [exSale] : []), ...s.sales.map((x) => (sale && x.id === sale.id ? { ...x, returnedQty, returned: fully } : x))],
+      customers: s.customers.map((c) => (c.id === customer?.id ? { ...c, points: c.points - reversed + restored, credit: c.credit - offsetDue, wallet: (c.wallet ?? 0) + (inp.mode === "wallet" ? payout : 0) } : c)),
+      register: { ...s.register,
+        cashSales: s.register.cashSales + (balance > 0 ? balance : 0),
+        cashRefunds: s.register.cashRefunds + (inp.mode === "cash" ? payout : 0) },
+    },
   };
 }
 

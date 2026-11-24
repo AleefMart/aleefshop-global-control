@@ -8,10 +8,10 @@ import { Input } from "@/components/ui/input";
 import { formatMoney } from "@/lib/admin/currency";
 import { isModuleOn, useAdmin } from "@/lib/admin/store";
 import {
-  canCancel, cartTotals, DISCOUNT_CAP, discountAllowed, expired, lowStock, nearExpiry, nextStatus, PERMISSIONS, registerVariance, slotAvailable, stockOf, stockValuation,
+  canCancel, canDeleteRegister, cartTotals, deliveryCharge, DISCOUNT_CAP, nextDelivery, returnableQty, sessionSummary, discountAllowed, expired, lowStock, nearExpiry, nextStatus, PERMISSIONS, registerVariance, slotAvailable, stockOf, stockValuation,
   type CartLine, type Payment, type Product, type StaffRole,
 } from "@/lib/grocery/engine";
-import { checkout, receivePO, refund, today, uid, useGrocery, type GroceryState } from "@/lib/grocery/store";
+import { checkout, closeSession, openSession, processReturn, receivePO, refund, today, uid, useGrocery, type GroceryState } from "@/lib/grocery/store";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/grocery")({
@@ -31,7 +31,7 @@ export const Route = createFileRoute("/grocery")({
 const CUR = "BDT";
 const m = (n: number) => formatMoney(n, CUR);
 const TABS = [
-  ["dashboard", "Dashboard", "reports"], ["pos", "POS & register", "pos"], ["products", "Products", "inventory"], ["inventory", "Inventory", "inventory"],
+  ["dashboard", "Dashboard", "reports"], ["pos", "POS & register", "pos"], ["returns", "Returns & exchange", "pos"], ["registers", "Registers & sessions", "pos"], ["products", "Products", "inventory"], ["inventory", "Inventory", "inventory"],
   ["purchases", "Purchases & suppliers", "purchases"], ["customers", "Customers & loyalty", "customers"], ["promotions", "Promotions", "promotions"],
   ["orders", "Online orders", "orders"], ["reports", "Reports", "reports"],
 ] as const;
@@ -76,6 +76,8 @@ function GroceryPanel() {
       {countryOn && <>
       {cur === "dashboard" && <Dashboard s={s} />}
       {cur === "pos" && <Pos api={api} />}
+      {cur === "returns" && <Returns api={api} />}
+      {cur === "registers" && <Registers api={api} />}
       {cur === "products" && <Products api={api} />}
       {cur === "inventory" && <Inventory api={api} />}
       {cur === "purchases" && <Purchases api={api} />}
@@ -124,9 +126,16 @@ function Pos({ api }: { api: Api }) {
   const [opening, setOpening] = useState(1000);
   const [counted, setCounted] = useState(0);
   const [receipt, setReceipt] = useState<string | null>(null);
+  const [regId, setRegId] = useState(s.registers.find((r) => r.status === "active")?.id ?? "");
+  const [home, setHome] = useState(false);
+  const [dl, setDl] = useState({ name: "", phone: "", address: "", area: "", distanceKm: 2 });
+  const [qc, setQc] = useState({ name: "", phone: "" });
   const totals = useMemo(() => { try { return cartTotals(cart, s.products, s.promos, t, cartDiscount); } catch { return null; } }, [cart, s.products, s.promos, t, cartDiscount]);
   const customer = s.customers.find((c) => c.id === customerId);
-  const due = totals ? Math.max(0, totals.total - points / 100) : 0;
+  let shipping = 0; let shipErr = "";
+  if (home) { try { shipping = deliveryCharge(dl.distanceKm, s.deliveryTiers); } catch { shipErr = "Outside delivery coverage"; } }
+  const due = totals ? Math.max(0, totals.total - points / 100) + shipping : 0;
+  const regName = s.registers.find((r) => r.id === s.register.registerId)?.name ?? "Register";
 
   const add = (p: Product, qty = 1) => {
     const have = cart.find((l) => l.productId === p.id)?.qty ?? 0;
@@ -143,9 +152,9 @@ function Pos({ api }: { api: Api }) {
     if (!totals) return;
     if (!discountAllowed(s.role, totals.subtotal, cartDiscount + cart.reduce((a, l) => a + l.discount, 0))) return void toast.error(`${s.role} may discount at most ${DISCOUNT_CAP[s.role]}%`);
     try {
-      const r = checkout(s, cart, { cartDiscount, pays, customerId: customerId || undefined, pointsRequested: points });
+      const r = checkout(s, cart, { cartDiscount, pays, customerId: customerId || undefined, pointsRequested: points, delivery: home ? dl : undefined });
       setState(r.state); setCart([]); setPoints(0); setCartDiscount(0); setPays([{ method: "cash", amount: 0 }]);
-      setReceipt(`${r.sale.id} · paid ${m(r.sale.total)} · change ${m(r.change)}${r.sale.pointsEarned ? ` · +${r.sale.pointsEarned} pts` : ""}`);
+      setHome(false); setReceipt(`${r.sale.id}${r.sale.shipping ? ` · delivery ${m(r.sale.shipping)}` : ""} · paid ${m(r.sale.total)} · change ${m(r.change)}${r.sale.pointsEarned ? ` · +${r.sale.pointsEarned} pts` : ""}`);
       toast.success("Sale completed");
     } catch (e) { err(e); }
   };
@@ -154,8 +163,11 @@ function Pos({ api }: { api: Api }) {
     return (
       <div className="panel max-w-md space-y-3 p-5">
         <SectionTitle>Open cash register</SectionTitle>
+        <select aria-label="Register" className={cn(sel, "w-full")} value={regId} onChange={(e) => setRegId(e.target.value)}>
+          {s.registers.filter((r) => r.status === "active").map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
+        </select>
         <label className="block text-sm">Opening float (BDT)<Input type="number" value={opening} onChange={(e) => setOpening(+e.target.value)} /></label>
-        <Button variant="hero" onClick={() => setState({ ...s, register: { ...s.register, open: true, opening, cashSales: 0, cashRefunds: 0 } })}>Open register</Button>
+        <Button variant="hero" onClick={() => { try { setState(openSession(s, regId, opening)); } catch (e) { err(e); } }}>Open register</Button>
         {s.register.history.map((h) => <div key={h.at} className="text-xs text-muted-foreground">{h.at.slice(0, 16)} · expected {m(h.expected)} · counted {m(h.counted)} · variance {m(h.variance)}</div>)}
       </div>
     );
@@ -194,10 +206,29 @@ function Pos({ api }: { api: Api }) {
         </div>
       </div>
       <div className="panel space-y-3 p-4">
+        <div className="flex items-center justify-between text-xs text-muted-foreground"><span>🖥 {regName} · session {s.register.sessionId}</span>
+          <span className="flex gap-1"><Button size="sm" variant={home ? "outline" : "hero"} onClick={() => setHome(false)}>Takeaway</Button><Button size="sm" variant={home ? "hero" : "outline"} onClick={() => setHome(true)}>Home delivery</Button></span></div>
         <select aria-label="Customer" className={cn(sel, "w-full")} value={customerId} onChange={(e) => { setCustomerId(e.target.value); setPoints(0); }}>
           <option value="">Walk-in customer</option>
-          {s.customers.map((c) => <option key={c.id} value={c.id}>{c.name} · {c.points} pts · due {m(c.credit)}</option>)}
+          {s.customers.map((c) => <option key={c.id} value={c.id}>{c.name} · {c.points} pts · due {m(c.credit)}{c.wallet ? ` · wallet ${m(c.wallet)}` : ""}</option>)}
         </select>
+        <div className="flex gap-1">
+          <Input aria-label="Quick customer name" placeholder="New customer name" value={qc.name} onChange={(e) => setQc({ ...qc, name: e.target.value })} />
+          <Input aria-label="Quick customer phone" placeholder="Phone" value={qc.phone} onChange={(e) => setQc({ ...qc, phone: e.target.value })} />
+          <Button size="sm" variant="soft" onClick={() => {
+            if (!qc.name || !qc.phone) return void toast.error("Name and phone required");
+            if (s.customers.some((c) => c.phone === qc.phone)) return void toast.error("Phone already registered");
+            const id = uid("c"); setState({ ...s, customers: [...s.customers, { id, name: qc.name, phone: qc.phone, points: 0, credit: 0, creditLimit: 2000, wallet: 0 }] }); setCustomerId(id); setQc({ name: "", phone: "" });
+          }}>+ Add</Button>
+        </div>
+        {home && <div className="grid grid-cols-2 gap-2 rounded-md border p-2 text-sm">
+          <Input aria-label="Delivery name" placeholder="Receiver name" value={dl.name} onChange={(e) => setDl({ ...dl, name: e.target.value })} />
+          <Input aria-label="Delivery phone" placeholder="Phone" value={dl.phone} onChange={(e) => setDl({ ...dl, phone: e.target.value })} />
+          <Input aria-label="Delivery address" placeholder="Address" className="col-span-2" value={dl.address} onChange={(e) => setDl({ ...dl, address: e.target.value })} />
+          <Input aria-label="Delivery area" placeholder="Area" value={dl.area} onChange={(e) => setDl({ ...dl, area: e.target.value })} />
+          <label className="text-xs">Distance (km)<Input aria-label="Distance km" type="number" step="0.5" value={dl.distanceKm} onChange={(e) => setDl({ ...dl, distanceKm: +e.target.value })} /></label>
+          <div className={cn("col-span-2 text-xs", shipErr ? "text-destructive" : "text-muted-foreground")}>{shipErr || `Delivery charge ${m(shipping)} (${s.deliveryTiers.map((x) => `${x.from}–${x.to} km ${m(x.charge)}`).join(" · ")})`}</div>
+        </div>}
         <div className="grid grid-cols-2 gap-2 text-sm">
           <label>Cart discount<Input type="number" value={cartDiscount} onChange={(e) => setCartDiscount(+e.target.value)} /></label>
           <label>Redeem points{customer && <span className="text-xs text-muted-foreground"> (max {customer.points})</span>}<Input type="number" step="100" disabled={!customer} value={points} onChange={(e) => setPoints(+e.target.value)} /></label>
@@ -207,6 +238,7 @@ function Pos({ api }: { api: Api }) {
           <div className="flex justify-between"><dt>Discounts</dt><dd>−{m(totals?.discount ?? 0)}</dd></div>
           <div className="flex justify-between"><dt>VAT</dt><dd>{m(totals?.vat ?? 0)}</dd></div>
           <div className="flex justify-between"><dt>Points ({points} = {m(points / 100)})</dt><dd>−{m(points / 100)}</dd></div>
+          {home && <div className="flex justify-between"><dt>Delivery charge</dt><dd>{m(shipping)}</dd></div>}
           <div className="flex justify-between border-t pt-1 text-lg font-bold"><dt>Due</dt><dd>{m(due)}</dd></div>
         </dl>
         {pays.map((p, i) => (
@@ -221,8 +253,8 @@ function Pos({ api }: { api: Api }) {
           <Button variant="outline" size="sm" onClick={() => setPays((x) => [...x, { method: "card", amount: 0 }])}>Split payment</Button>
           <Button variant="outline" size="sm" onClick={() => setPays([{ method: "cash", amount: Math.ceil(due) }])}>Exact cash</Button>
         </div>
-        <Button variant="hero" className="w-full" disabled={!cart.length} onClick={pay}>Complete sale</Button>
-        {receipt && <div className="rounded-md border border-success/40 p-2 text-sm text-success">Receipt {receipt}</div>}
+        <Button variant="hero" className="w-full" disabled={!cart.length || !!shipErr} onClick={pay}>Complete sale</Button>
+        {receipt && <div className="flex items-center justify-between rounded-md border border-success/40 p-2 text-sm text-success">Receipt {receipt}<Button size="sm" variant="outline" onClick={() => printReceipt(s, receipt.split(" ")[0] ?? "")}>Print</Button></div>}
         <div className="border-t pt-3 text-sm">
           <SectionTitle>Close register</SectionTitle>
           <div className="text-xs text-muted-foreground">Opening {m(s.register.opening)} · cash sales {m(s.register.cashSales)} · refunds {m(s.register.cashRefunds)}</div>
@@ -230,7 +262,7 @@ function Pos({ api }: { api: Api }) {
             <Input aria-label="Counted cash" type="number" value={counted} onChange={(e) => setCounted(+e.target.value)} />
             <Button variant="soft" onClick={() => {
               const v = registerVariance(s.register.opening, s.register.cashSales, s.register.cashRefunds, counted);
-              setState({ ...s, register: { open: false, opening: 0, cashSales: 0, cashRefunds: 0, history: [{ at: new Date().toISOString(), counted, ...v }, ...s.register.history] } });
+              setState(closeSession(s, counted, v.expected, v.variance));
               toast.info(`Z-report: expected ${m(v.expected)}, variance ${m(v.variance)}`);
             }}>Close (Z-report)</Button>
           </div>
@@ -448,6 +480,27 @@ function Promotions({ api }: { api: Api }) {
   );
 }
 
+function PosDeliveries({ api }: { api: Api }) {
+  const { state: s, setState } = api;
+  const list = s.sales.filter((x) => x.delivery);
+  const upd = (id: string, patch: Partial<NonNullable<GroceryState["sales"][number]["delivery"]>>) =>
+    setState({ ...s, sales: s.sales.map((x) => (x.id === id && x.delivery ? { ...x, delivery: { ...x.delivery, ...patch } } : x)) });
+  return (
+    <div className="panel p-4 text-sm">
+      <SectionTitle>POS home deliveries</SectionTitle>
+      {list.length === 0 && <div className="text-muted-foreground">No POS home-delivery sales yet.</div>}
+      {list.map((x) => { const d = x.delivery!; const nx = nextDelivery(d.status); return (
+        <div key={x.id} className="flex flex-wrap items-center gap-2 border-t py-2">
+          <span className="font-mono">{x.id}</span><StatusPill status={d.status} /><span>{d.name} · {d.phone}</span><span className="text-xs">{d.address}, {d.area} · {d.distanceKm} km</span><span>{m(x.total)} (delivery {m(x.shipping ?? 0)})</span>
+          <span className="ms-auto flex gap-1">
+            {d.status === "pending" && <Input aria-label={`Rider for ${x.id}`} placeholder="Rider name" className="h-8 w-32" value={d.rider ?? ""} onChange={(e) => upd(x.id, { rider: e.target.value })} />}
+            {nx && <Button size="sm" onClick={() => { if (nx === "assigned" && !d.rider) return void toast.error("Enter a rider first"); upd(x.id, { status: nx }); }}>→ {nx.replace(/_/g, " ")}</Button>}
+          </span>
+        </div>); })}
+    </div>
+  );
+}
+
 function Orders({ api }: { api: Api }) {
   const { state: s, setState } = api;
   const [cust, setCust] = useState(""); const [slot, setSlot] = useState(s.slots[0]?.id ?? "");
@@ -475,6 +528,7 @@ function Orders({ api }: { api: Api }) {
           );
         })}
       </div>
+      <PosDeliveries api={api} />
     </div>
   );
 }
@@ -483,7 +537,7 @@ function Reports({ api }: { api: Api }) {
   const s = api.state;
   const t = today();
   const sales = s.sales.filter((x) => !x.returned);
-  const revenue = sales.reduce((a, x) => a + x.total, 0);
+  const revenue = sales.reduce((a, x) => a + x.total, 0) - s.returns.filter((r) => r.saleId && !s.sales.find((x) => x.id === r.saleId)?.returned).reduce((a, r) => a + r.value, 0);
   const cogs = sales.reduce((a, x) => a + x.lines.reduce((b, l) => b + l.cost, 0), 0);
   const byCat = new Map<string, number>(); const byProd = new Map<string, number>();
   sales.forEach((x) => x.lines.forEach((l) => { const p = s.products.find((y) => y.id === l.productId); byCat.set(p?.category ?? "?", (byCat.get(p?.category ?? "?") ?? 0) + l.net); byProd.set(p?.name ?? "?", (byProd.get(p?.name ?? "?") ?? 0) + l.qty); }));
@@ -520,9 +574,118 @@ function SalesList({ api }: { api: Api }) {
       {s.sales.map((x) => (
         <div key={x.id} className="flex flex-wrap items-center gap-3 border-t py-1.5">
           <span className="font-mono">{x.id}</span><span>{x.at.slice(0, 16).replace("T", " ")}</span><span>{m(x.total)}</span><span>{x.pays.map((p) => p.method).join("+")}</span>
-          {x.returned ? <span className="chip text-destructive">returned</span> : <Button size="sm" variant="outline" className="ms-auto" onClick={() => { try { setState(refund(s, x.id)); toast.success("Refunded; stock restored to its batches"); } catch (e) { err(e); } }}>Return / refund</Button>}
+          {x.returned ? <span className="chip text-destructive">returned</span> : Object.keys(x.returnedQty ?? {}).length ? <span className="chip ms-auto">partly returned — use Returns tab</span> : <Button size="sm" variant="outline" className="ms-auto" onClick={() => { try { setState(refund(s, x.id)); toast.success("Refunded; stock restored to its batches"); } catch (e) { err(e); } }}>Return / refund</Button>}
         </div>
       ))}
+    </div>
+  );
+}
+
+function printReceipt(s: GroceryState, saleId: string) {
+  const x = s.sales.find((y) => y.id === saleId);
+  if (!x) return;
+  const name = (id: string) => s.products.find((p) => p.id === id)?.name ?? id;
+  const w = window.open("", "_blank", "width=380,height=600");
+  if (!w) return void toast.error("Allow pop-ups to print");
+  const rows = x.lines.map((l) => `<tr><td>${name(l.productId)} ×${l.qty}</td><td style="text-align:right">${l.net.toFixed(2)}</td></tr>`).join("");
+  w.document.write(`<pre style="font:12px monospace">Sylhet Fresh Mart\n${x.id}\n${x.at.slice(0, 16).replace("T", " ")}</pre><table style="width:100%;font:12px monospace">${rows}<tr><td>VAT</td><td style="text-align:right">${x.vat.toFixed(2)}</td></tr>${x.shipping ? `<tr><td>Delivery</td><td style="text-align:right">${x.shipping.toFixed(2)}</td></tr>` : ""}<tr><td><b>Total BDT</b></td><td style="text-align:right"><b>${x.total.toFixed(2)}</b></td></tr></table><pre style="font:12px monospace">${x.pays.map((p) => `${p.method} ${p.amount.toFixed(2)}`).join("\n")}${x.pointsEarned ? `\n+${x.pointsEarned} points` : ""}\nThank you!</pre>`);
+  w.document.close(); w.print();
+}
+
+function Returns({ api }: { api: Api }) {
+  const { state: s, setState } = api;
+  const [q, setQ] = useState(""); const [saleId, setSaleId] = useState("");
+  const [qty, setQty] = useState<Record<string, number>>({});
+  const [ex, setEx] = useState<CartLine[]>([]); const [exPid, setExPid] = useState(s.products[0]?.id ?? "");
+  const [mode, setMode] = useState<"cash" | "wallet">("cash");
+  const [direct, setDirect] = useState(false); const [cust, setCust] = useState(""); const [pin, setPin] = useState("");
+  const sale = s.sales.find((x) => x.id === saleId);
+  const name = (id: string) => s.products.find((p) => p.id === id)?.name ?? id;
+  const hits = q ? s.sales.filter((x) => !x.exchangeOf && x.id.toLowerCase().includes(q.toLowerCase())).slice(0, 6) : [];
+  const items = Object.entries(qty).filter(([, v]) => v > 0).map(([productId, v]) => ({ productId, qty: v }));
+  const submit = () => {
+    try {
+      const r = processReturn(s, { saleId: direct ? undefined : saleId || undefined, items, exchange: ex, mode, customerId: direct ? cust || undefined : undefined, managerPin: direct ? pin : undefined });
+      setState(r.state); setQty({}); setEx([]); setPin("");
+      toast.success(`${r.ret.id}: returned ${m(r.ret.value)} · ${r.ret.balance > 0 ? `customer paid ${m(r.ret.balance)}` : r.ret.balance < 0 ? `refund ${m(-r.ret.balance)} (${mode === "cash" ? "cash" : "store credit"})` : "even exchange"}`);
+    } catch (e) { err(e); }
+  };
+  return (
+    <div className="grid gap-4 lg:grid-cols-2">
+      <div className="panel space-y-3 p-4">
+        <div className="flex gap-2"><Button size="sm" variant={direct ? "outline" : "hero"} onClick={() => { setDirect(false); setQty({}); }}>Return by invoice</Button><Button size="sm" variant={direct ? "hero" : "outline"} onClick={() => { setDirect(true); setSaleId(""); setQty({}); }}>Direct return (no invoice)</Button></div>
+        {!direct ? <>
+          <Input aria-label="Search invoice" placeholder="Search invoice number (INV-…)" value={q} onChange={(e) => setQ(e.target.value)} />
+          {hits.map((x) => <button key={x.id} className="block w-full rounded border px-2 py-1 text-left text-xs hover:border-primary" onClick={() => { setSaleId(x.id); setQ(""); setQty({}); }}>{x.id} · {x.at.slice(0, 10)} · {m(x.total)}</button>)}
+          {sale && <table className="w-full text-sm"><thead className="text-left text-xs text-muted-foreground"><tr><th>Item</th><th>Sold</th><th>Returned</th><th>Return now</th></tr></thead><tbody>
+            {sale.lines.map((l) => { const done = sale.returnedQty?.[l.productId] ?? 0; const avail = returnableQty(l.qty, done); return (
+              <tr key={l.productId} className="border-t"><td className="py-1">{name(l.productId)}<div className="text-xs text-muted-foreground">{m(l.net / l.qty)} each paid</div></td><td>{l.qty}</td><td>{done}</td>
+                <td><Input aria-label={`Return qty ${name(l.productId)}`} type="number" className="h-7 w-20" min={0} max={avail} disabled={!avail} value={qty[l.productId] ?? 0} onChange={(e) => setQty({ ...qty, [l.productId]: Math.min(avail, Math.max(0, +e.target.value)) })} /></td></tr>); })}
+          </tbody></table>}
+        </> : <>
+          <select aria-label="Return customer" className={cn(sel, "w-full")} value={cust} onChange={(e) => setCust(e.target.value)}><option value="">Choose customer (required)…</option>{s.customers.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select>
+          {s.products.map((p) => <div key={p.id} className="flex items-center justify-between border-t py-1 text-sm"><span>{p.name} · {m(p.price)}</span><Input aria-label={`Return qty ${p.name}`} type="number" className="h-7 w-20" value={qty[p.id] ?? 0} onChange={(e) => setQty({ ...qty, [p.id]: Math.max(0, +e.target.value) })} /></div>)}
+          <Input aria-label="Manager PIN" type="password" placeholder="Manager PIN (demo: 1234)" value={pin} onChange={(e) => setPin(e.target.value)} />
+        </>}
+      </div>
+      <div className="panel space-y-3 p-4">
+        <SectionTitle>Exchange items (optional)</SectionTitle>
+        <div className="flex gap-2"><select className={sel} value={exPid} onChange={(e) => setExPid(e.target.value)}>{s.products.filter((p) => p.active).map((p) => <option key={p.id} value={p.id}>{p.name} · {m(p.price)}</option>)}</select>
+          <Button size="sm" onClick={() => setEx((c) => c.some((l) => l.productId === exPid) ? c.map((l) => l.productId === exPid ? { ...l, qty: l.qty + 1 } : l) : [...c, { productId: exPid, qty: 1, discount: 0 }])}>+ Add</Button></div>
+        {ex.map((l) => <div key={l.productId} className="flex justify-between text-sm"><span>{name(l.productId)} ×{l.qty}</span><button className="text-destructive" onClick={() => setEx((c) => c.filter((x) => x.productId !== l.productId))}>✕</button></div>)}
+        <label className="block text-sm">Refund method
+          <select aria-label="Refund method" className={cn(sel, "w-full")} value={mode} onChange={(e) => setMode(e.target.value as never)}><option value="cash">Cash from register</option><option value="wallet">Store credit (customer wallet)</option></select></label>
+        <div className="text-xs text-muted-foreground">Refund value = price actually paid. Earned points are reversed; redeemed points come back. Customer dues on the invoice are settled first. Cash needs an open register.</div>
+        <Button variant="hero" className="w-full" disabled={!items.length || (!direct && !sale)} onClick={submit}>Confirm return{ex.length ? " & exchange" : ""}</Button>
+        <SectionTitle>Return history</SectionTitle>
+        {s.returns.map((r) => <div key={r.id} className="border-t py-1 text-xs">{r.id} · {r.saleId ?? "direct"} · {m(r.value)} · balance {m(r.balance)} · {r.mode}{r.pointsReversed ? ` · −${r.pointsReversed} pts` : ""}</div>)}
+      </div>
+    </div>
+  );
+}
+
+function Registers({ api }: { api: Api }) {
+  const { state: s, setState } = api;
+  const [nm, setNm] = useState("");
+  const [open, setOpen] = useState<string | null>(null);
+  return (
+    <div className="space-y-4">
+      <div className="panel flex flex-wrap gap-2 p-4">
+        <Input className="w-56" placeholder="New register name" value={nm} onChange={(e) => setNm(e.target.value)} />
+        <Button variant="hero" onClick={() => { if (!nm.trim()) return void toast.error("Name required"); if (s.registers.some((r) => r.name.toLowerCase() === nm.trim().toLowerCase())) return void toast.error("Name already used"); setState({ ...s, registers: [...s.registers, { id: uid("reg"), name: nm.trim(), status: "active" }] }); setNm(""); }}>Add register</Button>
+      </div>
+      <div className="panel p-4 text-sm">
+        {s.registers.map((r) => {
+          const ses = s.sessions.filter((x) => x.registerId === r.id); const isOpen = s.register.open && s.register.registerId === r.id;
+          const sum = sessionSummary(s.sales.filter((x) => x.registerId === r.id));
+          return (
+            <div key={r.id} className="flex flex-wrap items-center gap-3 border-t py-2">
+              <span className="w-44 font-medium">{r.name}</span><StatusPill status={isOpen ? "open" : r.status} />
+              <span>{ses.length} sessions · {sum.count} sales · {m(sum.total)}</span>
+              <span className="ms-auto flex gap-1">
+                <Button size="sm" variant="outline" disabled={isOpen} onClick={() => setState({ ...s, registers: s.registers.map((x) => x.id === r.id ? { ...x, status: x.status === "active" ? "inactive" : "active" } : x) })}>{r.status === "active" ? "Deactivate" : "Activate"}</Button>
+                <Button size="sm" variant="outline" disabled={!canDeleteRegister(isOpen, ses.length)} title="Only unused registers can be deleted" onClick={() => setState({ ...s, registers: s.registers.filter((x) => x.id !== r.id) })}>Delete</Button>
+              </span>
+            </div>
+          );
+        })}
+      </div>
+      <div className="panel p-4 text-sm">
+        <SectionTitle>Sessions</SectionTitle>
+        {s.sessions.length === 0 && <div className="text-muted-foreground">No sessions yet — open a register in POS.</div>}
+        {s.sessions.map((x) => {
+          const sum = sessionSummary(s.sales.filter((y) => y.sessionId === x.id));
+          return (
+            <div key={x.id} className="border-t py-1.5">
+              <button className="flex w-full flex-wrap gap-3 text-left" onClick={() => setOpen(open === x.id ? null : x.id)}>
+                <span className="font-mono text-xs">{x.id}</span><StatusPill status={x.status} /><span>{s.registers.find((r) => r.id === x.registerId)?.name}</span><span>{x.openedAt.slice(0, 16).replace("T", " ")}</span><span>{x.role}</span>
+                <span className="ms-auto">{sum.count} sales · {m(sum.total)}{x.variance !== undefined ? ` · variance ${m(x.variance)}` : ""}</span>
+              </button>
+              {open === x.id && <div className="mt-1 rounded bg-surface-2 p-2 text-xs">Opening {m(x.opening)}{x.expected !== undefined && ` · expected ${m(x.expected)} · counted ${m(x.counted ?? 0)}`} · {Object.entries(sum.by).map(([k, v]) => `${k} ${m(v)}`).join(" · ") || "no payments"}</div>}
+            </div>
+          );
+        })}
+      </div>
     </div>
   );
 }

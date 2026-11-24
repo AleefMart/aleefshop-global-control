@@ -17,7 +17,7 @@ export type Promo = {
   scope: "product" | "category"; target: string; from: string; to: string; active: boolean;
 };
 export type CartLine = { productId: string; qty: number; discount: number };
-export type Customer = { id: string; name: string; phone: string; points: number; credit: number; creditLimit: number };
+export type Customer = { id: string; name: string; phone: string; points: number; credit: number; creditLimit: number; wallet?: number };
 export type Payment = { method: "cash" | "card" | "bkash" | "credit"; amount: number };
 
 const r2 = (n: number) => Math.round(n * 100) / 100;
@@ -190,4 +190,50 @@ export function canCancel(s: OrderStatus) {
 }
 export function slotAvailable(capacity: number, booked: number) {
   return booked < capacity;
+}
+
+// ---- POS extensions (mirrors mostofa-Adnan PosRegister / PosReturn / POS delivery rules) ----
+
+/** Quantity still returnable on an invoice line (sold − already returned). */
+export function returnableQty(sold: number, alreadyReturned: number) {
+  return r2(Math.max(0, sold - alreadyReturned));
+}
+/** Refund value for part of a line, at the price actually paid (after promo, discount and VAT). */
+export function returnLineValue(lineNet: number, lineQty: number, qty: number) {
+  if (qty <= 0) throw new Error("return-qty-zero");
+  if (qty > lineQty + 1e-9) throw new Error("exceeds-returnable");
+  return r2((lineNet / lineQty) * qty);
+}
+/** Points earned on a sale are reversed in proportion to the value returned. */
+export function pointsToReverse(earned: number, saleTotal: number, returnValue: number) {
+  if (!saleTotal) return 0;
+  return Math.floor(earned * Math.min(1, returnValue / saleTotal));
+}
+/** Exchange settlement: positive = customer pays the store, negative = store refunds. */
+export function exchangeBalance(exchangeTotal: number, returnValue: number) {
+  return r2(exchangeTotal - returnValue);
+}
+
+export type DeliveryTier = { from: number; to: number; charge: number };
+/** Delivery charge by distance (km): first tier that covers the distance; beyond all tiers = out of coverage. */
+export function deliveryCharge(distanceKm: number, tiers: DeliveryTier[]) {
+  if (distanceKm < 0) throw new Error("bad-distance");
+  const t = [...tiers].sort((a, b) => a.from - b.from).find((x) => x.from <= distanceKm && distanceKm <= x.to);
+  if (!t) throw new Error("out-of-coverage");
+  return t.charge;
+}
+export const DELIVERY_FLOW = ["pending", "assigned", "out_for_delivery", "delivered"] as const;
+export type DeliveryStatus = (typeof DELIVERY_FLOW)[number];
+export function nextDelivery(s: DeliveryStatus): DeliveryStatus | null {
+  return DELIVERY_FLOW[DELIVERY_FLOW.indexOf(s) + 1] ?? null;
+}
+/** A register can be deleted only if it has never been used and has no open session. */
+export function canDeleteRegister(hasOpenSession: boolean, sessionCount: number) {
+  return !hasOpenSession && sessionCount === 0;
+}
+/** Session summary by payment method. */
+export function sessionSummary(sales: { total: number; pays: Payment[] }[]) {
+  const by: Record<string, number> = {};
+  sales.forEach((x) => x.pays.forEach((p) => { by[p.method] = r2((by[p.method] ?? 0) + p.amount); }));
+  return { count: sales.length, total: r2(sales.reduce((a, x) => a + x.total, 0)), by };
 }

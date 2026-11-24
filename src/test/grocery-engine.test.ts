@@ -47,3 +47,42 @@ describe("grocery engine", () => {
     expect(nextStatus("packed")).toBe("out_for_delivery");
   });
 });
+
+import { canDeleteRegister, deliveryCharge, exchangeBalance, nextDelivery, pointsToReverse, returnableQty, returnLineValue, sessionSummary } from "@/lib/grocery/engine";
+import { checkout, openSession, processReturn, seed } from "@/lib/grocery/store";
+
+describe("POS returns, delivery and registers", () => {
+  it("partial return uses paid price and cannot exceed what is left", () => {
+    expect(returnableQty(3, 1)).toBe(2);
+    expect(returnLineValue(300, 3, 1)).toBe(100);
+    expect(() => returnLineValue(300, 3, 4)).toThrow("exceeds-returnable");
+  });
+  it("points reversal is proportional; exchange balance sign", () => {
+    expect(pointsToReverse(500, 1000, 250)).toBe(125);
+    expect(exchangeBalance(300, 100)).toBe(200);
+    expect(exchangeBalance(50, 100)).toBe(-50);
+  });
+  it("delivery charge by distance tier; beyond coverage refused", () => {
+    const t = [{ from: 0, to: 3, charge: 40 }, { from: 3, to: 8, charge: 80 }];
+    expect(deliveryCharge(2, t)).toBe(40);
+    expect(deliveryCharge(5, t)).toBe(80);
+    expect(() => deliveryCharge(20, t)).toThrow("out-of-coverage");
+    expect(nextDelivery("pending")).toBe("assigned");
+    expect(nextDelivery("delivered")).toBeNull();
+  });
+  it("only unused registers can be deleted; session summary by method", () => {
+    expect(canDeleteRegister(false, 0)).toBe(true);
+    expect(canDeleteRegister(false, 2)).toBe(false);
+    expect(sessionSummary([{ total: 100, pays: [{ method: "cash", amount: 60 }, { method: "card", amount: 40 }] }]).by).toEqual({ cash: 60, card: 40 });
+  });
+  it("invoice return twice cannot exceed sold qty; direct return needs manager PIN", () => {
+    let s = openSession(seed(), "reg1", 500);
+    const r = checkout(s, [{ productId: "soap-100", qty: 3, discount: 0 }], { cartDiscount: 0, pays: [{ method: "cash", amount: 500 }], pointsRequested: 0 });
+    s = r.state;
+    s = processReturn(s, { saleId: r.sale.id, items: [{ productId: "soap-100", qty: 2 }], exchange: [], mode: "cash" }).state;
+    expect(() => processReturn(s, { saleId: r.sale.id, items: [{ productId: "soap-100", qty: 2 }], exchange: [], mode: "cash" })).toThrow("exceeds-returnable");
+    expect(() => processReturn(s, { items: [{ productId: "soap-100", qty: 1 }], exchange: [], mode: "wallet", customerId: "c1", managerPin: "0000" })).toThrow("manager-pin-required");
+    const d = processReturn(s, { items: [{ productId: "soap-100", qty: 1 }], exchange: [], mode: "wallet", customerId: "c1", managerPin: "1234" });
+    expect(d.state.customers.find((c) => c.id === "c1")?.wallet).toBe(65);
+  });
+});
