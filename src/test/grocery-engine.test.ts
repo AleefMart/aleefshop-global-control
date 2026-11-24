@@ -86,3 +86,45 @@ describe("POS returns, delivery and registers", () => {
     expect(d.state.customers.find((c) => c.id === "c1")?.wallet).toBe(65);
   });
 });
+
+import { bundleStock, canCashOut, canVoid, creditRemainder, expectedCash, tierPrice } from "@/lib/grocery/engine";
+import { cashMove, voidSale } from "@/lib/grocery/store";
+
+describe("POS parity: tiers, bundles, cash in/out, void, credit sale", () => {
+  it("wholesale tier picks the highest reached min qty", () => {
+    const t = [{ minQty: 10, price: 75 }, { minQty: 25, price: 73 }];
+    expect(tierPrice(78, t, 9)).toBe(78);
+    expect(tierPrice(78, t, 10)).toBe(75);
+    expect(tierPrice(78, t, 30)).toBe(73);
+  });
+  it("bundle stock is limited by the scarcest component", () => {
+    const b = { id: "b", code: "", barcode: "", name: "", price: 0, active: true, items: [{ productId: "a", qty: 2 }, { productId: "c", qty: 1 }] };
+    expect(bundleStock(b, (id) => (id === "a" ? 5 : 10))).toBe(2);
+  });
+  it("drawer cash includes cash in/out; cash out cannot exceed drawer", () => {
+    expect(expectedCash(1000, 500, 100, 200, 300)).toBe(1300);
+    expect(canCashOut(1300, 1301)).toBe(false);
+    expect(creditRemainder(500, 200)).toBe(300);
+  });
+  it("void restores stock and only works in the same open session", () => {
+    let s = openSession(seed(), "reg1", 500);
+    const before = s.batches.find((b) => b.id === "soap-100-A")!.qty;
+    const r = checkout(s, [{ productId: "soap-100", qty: 2, discount: 0 }], { cartDiscount: 0, pays: [{ method: "cash", amount: 200 }], pointsRequested: 0 });
+    expect(canVoid(r.sale, "other")).toBe(false);
+    s = voidSale(r.state, r.sale.id);
+    expect(s.batches.find((b) => b.id === "soap-100-A")!.qty).toBe(before);
+    expect(s.register.cashSales).toBe(0);
+    expect(() => cashMove(s, "out", 600, "bank", 500)).toThrow("not-enough-cash-in-drawer");
+  });
+  it("credit sale needs a customer and puts the rest on due", () => {
+    const s = openSession(seed(), "reg1", 0);
+    expect(() => checkout(s, [{ productId: "soap-100", qty: 1, discount: 0 }], { cartDiscount: 0, pays: [], pointsRequested: 0, creditSale: true })).toThrow("credit-sale-needs-customer");
+    const r = checkout(s, [{ productId: "soap-100", qty: 1, discount: 0 }], { cartDiscount: 0, pays: [{ method: "cash", amount: 20 }], customerId: "c1", pointsRequested: 0, creditSale: true });
+    expect(r.state.customers.find((c) => c.id === "c1")!.credit).toBeCloseTo(r.sale.total - 20, 2);
+  });
+  it("bundle sale deducts every component", () => {
+    const s = openSession(seed(), "reg1", 0);
+    const r = checkout(s, [{ productId: "bundle:bd1", qty: 1, discount: 0 }], { cartDiscount: 0, pays: [{ method: "cash", amount: 470 }], pointsRequested: 0 });
+    expect(r.sale.lines[0]!.picks.length).toBeGreaterThanOrEqual(3);
+  });
+});

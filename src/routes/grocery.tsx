@@ -8,10 +8,10 @@ import { Input } from "@/components/ui/input";
 import { formatMoney } from "@/lib/admin/currency";
 import { isModuleOn, useAdmin } from "@/lib/admin/store";
 import {
-  canCancel, canDeleteRegister, cartTotals, deliveryCharge, DISCOUNT_CAP, nextDelivery, returnableQty, sessionSummary, discountAllowed, expired, lowStock, nearExpiry, nextStatus, PERMISSIONS, registerVariance, slotAvailable, stockOf, stockValuation,
+  canCancel, canCashOut, canDeleteRegister, canVoid, cartTotals, expectedCash, tierPrice, deliveryCharge, DISCOUNT_CAP, nextDelivery, returnableQty, sessionSummary, discountAllowed, expired, lowStock, nearExpiry, nextStatus, PERMISSIONS, slotAvailable, stockOf, stockValuation,
   type CartLine, type Payment, type Product, type StaffRole,
 } from "@/lib/grocery/engine";
-import { checkout, closeSession, openSession, processReturn, receivePO, refund, today, uid, useGrocery, type GroceryState } from "@/lib/grocery/store";
+import { BUNDLE, cashMove, catalog, checkout, closeSession, openSession, sellable, voidSale, processReturn, receivePO, refund, today, uid, useGrocery, type GroceryState } from "@/lib/grocery/store";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/grocery")({
@@ -92,7 +92,7 @@ function GroceryPanel() {
 
 function Dashboard({ s }: { s: GroceryState }) {
   const t = today();
-  const sales = s.sales.filter((x) => !x.returned);
+  const sales = s.sales.filter((x) => !x.returned && !x.voided);
   const todays = sales.filter((x) => x.at.slice(0, 10) === t);
   return (
     <div className="space-y-6">
@@ -117,7 +117,13 @@ function Pos({ api }: { api: Api }) {
   const { state: s, setState } = api;
   const t = today();
   const [cart, setCart] = useState<CartLine[]>([]);
-  const [held, setHeld] = useState<CartLine[][]>([]);
+  const [holdNote, setHoldNote] = useState("");
+  const [creditSale, setCreditSale] = useState(false);
+  const [note, setNote] = useState("");
+  const [closeNote, setCloseNote] = useState("");
+  const [ct, setCt] = useState({ type: "in" as "in" | "out", amount: 0, reason: "" });
+  const [editing, setEditing] = useState<string | null>(null);
+  const cat = useMemo(() => catalog(s), [s]);
   const [code, setCode] = useState("");
   const [cartDiscount, setCartDiscount] = useState(0);
   const [customerId, setCustomerId] = useState("");
@@ -130,21 +136,24 @@ function Pos({ api }: { api: Api }) {
   const [home, setHome] = useState(false);
   const [dl, setDl] = useState({ name: "", phone: "", address: "", area: "", distanceKm: 2 });
   const [qc, setQc] = useState({ name: "", phone: "" });
-  const totals = useMemo(() => { try { return cartTotals(cart, s.products, s.promos, t, cartDiscount); } catch { return null; } }, [cart, s.products, s.promos, t, cartDiscount]);
+  const totals = useMemo(() => { try { return cartTotals(cart, cat, s.promos, t, cartDiscount); } catch { return null; } }, [cart, cat, s.promos, t, cartDiscount]);
   const customer = s.customers.find((c) => c.id === customerId);
   let shipping = 0; let shipErr = "";
   if (home) { try { shipping = deliveryCharge(dl.distanceKm, s.deliveryTiers); } catch { shipErr = "Outside delivery coverage"; } }
   const due = totals ? Math.max(0, totals.total - points / 100) + shipping : 0;
+  const drawer = expectedCash(s.register.opening, s.register.cashSales, s.register.cashRefunds, s.register.cashIn ?? 0, s.register.cashOut ?? 0);
   const regName = s.registers.find((r) => r.id === s.register.registerId)?.name ?? "Register";
 
   const add = (p: Product, qty = 1) => {
     const have = cart.find((l) => l.productId === p.id)?.qty ?? 0;
-    if (have + qty > stockOf(s.batches, p.id, t)) return void toast.error(`Only ${stockOf(s.batches, p.id, t)} ${p.unit} sellable (expired stock is blocked)`);
+    if (have + qty > sellable(s, p.id, t)) return void toast.error(`Only ${sellable(s, p.id, t)} ${p.unit} sellable (expired stock is blocked)`);
     setCart((c) => (c.some((l) => l.productId === p.id) ? c.map((l) => (l.productId === p.id ? { ...l, qty: +(l.qty + qty).toFixed(3) } : l)) : [...c, { productId: p.id, qty, discount: 0 }]));
   };
   const scan = () => {
     const [c, w] = code.trim().split("*");
-    const p = s.products.find((x) => x.active && (x.barcode === c || x.sku.toLowerCase() === c?.toLowerCase() || x.name.toLowerCase().includes((c ?? "").toLowerCase())));
+    const pack = s.products.map((x) => ({ x, pk: x.packs?.find((k) => k.barcode === c) })).find((y) => y.pk);
+    if (pack?.pk) { add(pack.x, pack.pk.factor * (w ? Number(w) : 1)); setCode(""); return void toast.info(`${pack.pk.name} = ${pack.pk.factor} ${pack.x.unit}`); }
+    const p = cat.find((x) => x.active && (x.barcode === c || x.sku.toLowerCase() === c?.toLowerCase() || x.name.toLowerCase().includes((c ?? "").toLowerCase())));
     if (!p || !c) return void toast.error("No product for that barcode / SKU");
     add(p, p.weighable && w ? Number(w) : 1); setCode("");
   };
@@ -152,8 +161,10 @@ function Pos({ api }: { api: Api }) {
     if (!totals) return;
     if (!discountAllowed(s.role, totals.subtotal, cartDiscount + cart.reduce((a, l) => a + l.discount, 0))) return void toast.error(`${s.role} may discount at most ${DISCOUNT_CAP[s.role]}%`);
     try {
-      const r = checkout(s, cart, { cartDiscount, pays, customerId: customerId || undefined, pointsRequested: points, delivery: home ? dl : undefined });
-      setState(r.state); setCart([]); setPoints(0); setCartDiscount(0); setPays([{ method: "cash", amount: 0 }]);
+      const base = editing ? voidSale(s, editing) : s;
+      const r = checkout(base, cart, { cartDiscount, pays, customerId: customerId || undefined, pointsRequested: points, delivery: home ? dl : undefined, creditSale, note, ...(editing ? { editedFrom: editing } : {}) });
+      setState(r.state); setEditing(null); setNote(""); setCreditSale(false);
+      if (s.autoPrint) setTimeout(() => printReceipt(r.state, r.sale.id), 50); setCart([]); setPoints(0); setCartDiscount(0); setPays([{ method: "cash", amount: 0 }]);
       setHome(false); setReceipt(`${r.sale.id}${r.sale.shipping ? ` · delivery ${m(r.sale.shipping)}` : ""} · paid ${m(r.sale.total)} · change ${m(r.change)}${r.sale.pointsEarned ? ` · +${r.sale.pointsEarned} pts` : ""}`);
       toast.success("Sale completed");
     } catch (e) { err(e); }
@@ -180,9 +191,10 @@ function Pos({ api }: { api: Api }) {
           <Button onClick={scan}>Add</Button>
         </div>
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-          {s.products.filter((p) => p.active).map((p) => (
+          {cat.filter((p) => p.active).map((p) => (
             <button key={p.id} onClick={() => add(p, p.weighable ? 0.5 : 1)} className="rounded-md border bg-surface p-2 text-left text-xs hover:border-primary">
-              <div className="font-medium">{p.name}</div><div className="text-muted-foreground">{m(p.price)}/{p.unit} · {stockOf(s.batches, p.id, t)}</div>
+              <div className="font-medium">{p.name}</div><div className="text-muted-foreground">{m(p.price)}/{p.unit} · {sellable(s, p.id, t)}</div>
+              {p.tiers?.length ? <div className="text-success">{p.tiers.map((x) => `${x.minQty}+ @ ${x.price}`).join(" · ")}</div> : null}
             </button>
           ))}
         </div>
@@ -201,8 +213,22 @@ function Pos({ api }: { api: Api }) {
           </tbody>
         </table>
         <div className="flex flex-wrap gap-2">
-          <Button variant="soft" disabled={!cart.length} onClick={() => { setHeld((h) => [...h, cart]); setCart([]); }}>Hold sale</Button>
-          {held.map((h, i) => <Button key={i} variant="outline" size="sm" onClick={() => { setCart(h); setHeld((x) => x.filter((_, j) => j !== i)); }}>Resume #{i + 1}</Button>)}
+          <Input aria-label="Hold note" className="w-40" placeholder="Hold note" value={holdNote} onChange={(e) => setHoldNote(e.target.value)} />
+          <Button variant="soft" disabled={!cart.length} onClick={() => { setState({ ...s, holds: [{ id: uid("HOLD"), at: new Date().toISOString(), note: holdNote, customerId: customerId || undefined, cart }, ...s.holds] }); setCart([]); setHoldNote(""); toast.success("Sale held"); }}>Hold sale</Button>
+        </div>
+        {s.holds.length > 0 && <div className="space-y-1 text-xs">{s.holds.map((h) => (
+          <div key={h.id} className="flex items-center gap-2 rounded border px-2 py-1"><span className="font-mono">{h.id}</span><span>{h.note || "—"}</span><span>{h.cart.length} items</span>
+            <Button size="sm" variant="outline" className="ms-auto" onClick={() => { setCart(h.cart); setCustomerId(h.customerId ?? ""); setState({ ...s, holds: s.holds.filter((x) => x.id !== h.id) }); }}>Resume</Button>
+            <button className="text-destructive" aria-label={`Delete ${h.id}`} onClick={() => setState({ ...s, holds: s.holds.filter((x) => x.id !== h.id) })}>✕</button></div>))}</div>}
+        {editing && <div className="rounded border border-warning/50 p-2 text-xs">Editing {editing}: completing will void the original and issue a new invoice. <button className="underline" onClick={() => { setEditing(null); setCart([]); }}>Cancel edit</button></div>}
+        <div className="text-sm"><SectionTitle>This session's sales</SectionTitle>
+          {s.sales.filter((x) => x.sessionId === s.register.sessionId && !x.exchangeOf).map((x) => (
+            <div key={x.id} className="flex flex-wrap items-center gap-2 border-t py-1 text-xs"><span className="font-mono">{x.id}</span><span>{m(x.total)}</span><span>{x.pays.map((p) => p.method).join("+")}</span>{x.voided && <span className="chip text-destructive">void</span>}{x.editedFrom && <span className="chip">edit of {x.editedFrom}</span>}
+              <span className="ms-auto flex gap-1">
+                <Button size="sm" variant="outline" onClick={() => printReceipt(s, x.id)}>Print</Button>
+                <Button size="sm" variant="outline" disabled={!canVoid(x, s.register.sessionId)} onClick={() => { setEditing(x.id); setCart(x.lines.map((l) => ({ productId: l.productId, qty: l.qty, discount: 0 }))); setCustomerId(x.customerId ?? ""); }}>Edit</Button>
+                <Button size="sm" variant="outline" disabled={!canVoid(x, s.register.sessionId)} onClick={() => { try { setState(voidSale(s, x.id)); toast.success("Sale voided; stock and points restored"); } catch (e) { err(e); } }}>Void</Button>
+              </span></div>))}
         </div>
       </div>
       <div className="panel space-y-3 p-4">
@@ -253,20 +279,69 @@ function Pos({ api }: { api: Api }) {
           <Button variant="outline" size="sm" onClick={() => setPays((x) => [...x, { method: "card", amount: 0 }])}>Split payment</Button>
           <Button variant="outline" size="sm" onClick={() => setPays([{ method: "cash", amount: Math.ceil(due) }])}>Exact cash</Button>
         </div>
+        <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={creditSale} onChange={(e) => setCreditSale(e.target.checked)} /> Credit sale — unpaid amount goes to customer due</label>
+        <Input aria-label="Sale note" placeholder="Invoice note" value={note} onChange={(e) => setNote(e.target.value)} />
+        <label className="flex items-center gap-2 text-xs text-muted-foreground"><input type="checkbox" checked={s.autoPrint} onChange={(e) => setState({ ...s, autoPrint: e.target.checked })} /> Auto-print 80mm receipt</label>
         <Button variant="hero" className="w-full" disabled={!cart.length || !!shipErr} onClick={pay}>Complete sale</Button>
         {receipt && <div className="flex items-center justify-between rounded-md border border-success/40 p-2 text-sm text-success">Receipt {receipt}<Button size="sm" variant="outline" onClick={() => printReceipt(s, receipt.split(" ")[0] ?? "")}>Print</Button></div>}
         <div className="border-t pt-3 text-sm">
           <SectionTitle>Close register</SectionTitle>
-          <div className="text-xs text-muted-foreground">Opening {m(s.register.opening)} · cash sales {m(s.register.cashSales)} · refunds {m(s.register.cashRefunds)}</div>
+          <div className="text-xs text-muted-foreground">Opening {m(s.register.opening)} · cash sales {m(s.register.cashSales)} · refunds {m(s.register.cashRefunds)} · in {m(s.register.cashIn ?? 0)} · out {m(s.register.cashOut ?? 0)} · <b>expected {m(drawer)}</b></div>
+          <div className="mt-2 flex flex-wrap gap-1">
+            <select aria-label="Cash move type" className={sel} value={ct.type} onChange={(e) => setCt({ ...ct, type: e.target.value as "in" | "out" })}><option value="in">Cash in</option><option value="out">Cash out</option></select>
+            <Input aria-label="Cash move amount" type="number" className="w-24" value={ct.amount} onChange={(e) => setCt({ ...ct, amount: +e.target.value })} />
+            <Input aria-label="Cash move reason" className="w-36" placeholder="Reason" value={ct.reason} onChange={(e) => setCt({ ...ct, reason: e.target.value })} />
+            <Button size="sm" variant="soft" disabled={ct.type === "out" && !canCashOut(drawer, ct.amount)} onClick={() => { try { setState(cashMove(s, ct.type, ct.amount, ct.reason, drawer)); setCt({ ...ct, amount: 0, reason: "" }); } catch (e) { err(e); } }}>Save</Button>
+          </div>
+          <Input aria-label="Closing note" className="mt-2" placeholder="Closing note" value={closeNote} onChange={(e) => setCloseNote(e.target.value)} />
           <div className="mt-2 flex gap-2">
             <Input aria-label="Counted cash" type="number" value={counted} onChange={(e) => setCounted(+e.target.value)} />
             <Button variant="soft" onClick={() => {
-              const v = registerVariance(s.register.opening, s.register.cashSales, s.register.cashRefunds, counted);
-              setState(closeSession(s, counted, v.expected, v.variance));
+              const v = { expected: drawer, variance: Math.round((counted - drawer) * 100) / 100 };
+              setState(closeSession(s, counted, v.expected, v.variance, closeNote)); setCloseNote("");
               toast.info(`Z-report: expected ${m(v.expected)}, variance ${m(v.variance)}`);
             }}>Close (Z-report)</Button>
           </div>
         </div>
+      </div>
+    </div>
+  );
+}
+
+function PricingAndBundles({ api }: { api: Api }) {
+  const { state: s, setState } = api;
+  const [pid, setPid] = useState(s.products[0]?.id ?? "");
+  const [tier, setTier] = useState({ minQty: 10, price: 0 });
+  const [pack, setPack] = useState({ name: "Carton", factor: 12, barcode: "" });
+  const [b, setB] = useState({ name: "", price: 0, barcode: "" });
+  const [parts, setParts] = useState<{ productId: string; qty: number }[]>([]);
+  const p = s.products.find((x) => x.id === pid);
+  const upd = (patch: Partial<Product>) => setState({ ...s, products: s.products.map((x) => (x.id === pid ? { ...x, ...patch } : x)) });
+  const allBarcodes = [...s.products.map((x) => x.barcode), ...s.products.flatMap((x) => x.packs?.map((k) => k.barcode) ?? []), ...s.bundles.map((x) => x.barcode)];
+  return (
+    <div className="grid gap-4 lg:grid-cols-2">
+      <div className="panel space-y-2 p-4 text-sm">
+        <SectionTitle>Wholesale price tiers & pack units</SectionTitle>
+        <select aria-label="Tier product" className={cn(sel, "w-full")} value={pid} onChange={(e) => setPid(e.target.value)}>{s.products.map((x) => <option key={x.id} value={x.id}>{x.name} · {m(x.price)}</option>)}</select>
+        <div className="flex gap-1"><Input aria-label="Tier min qty" type="number" value={tier.minQty} onChange={(e) => setTier({ ...tier, minQty: +e.target.value })} /><Input aria-label="Tier price" type="number" value={tier.price} onChange={(e) => setTier({ ...tier, price: +e.target.value })} />
+          <Button size="sm" onClick={() => { if (!p || tier.minQty <= 1 || tier.price <= 0) return void toast.error("Min qty > 1 and price > 0"); if (tier.price >= p.price) return void toast.error("Tier price must be below normal price"); if (tier.price < p.cost) toast.warning("Tier price below cost"); upd({ tiers: [...(p.tiers ?? []).filter((x) => x.minQty !== tier.minQty), tier].sort((a, c) => a.minQty - c.minQty) }); }}>Add tier</Button></div>
+        {p?.tiers?.map((x) => <div key={x.minQty} className="flex justify-between border-t py-0.5">{x.minQty}+ {p.unit} → {m(x.price)} (e.g. {x.minQty} = {m(tierPrice(p.price, p.tiers, x.minQty) * x.minQty)})<button className="text-destructive" onClick={() => upd({ tiers: (p.tiers ?? []).filter((y) => y.minQty !== x.minQty) })}>✕</button></div>)}
+        <div className="flex gap-1 pt-2"><Input aria-label="Pack name" value={pack.name} onChange={(e) => setPack({ ...pack, name: e.target.value })} /><Input aria-label="Pack factor" type="number" className="w-20" value={pack.factor} onChange={(e) => setPack({ ...pack, factor: +e.target.value })} /><Input aria-label="Pack barcode" placeholder="Pack barcode" value={pack.barcode} onChange={(e) => setPack({ ...pack, barcode: e.target.value })} />
+          <Button size="sm" onClick={() => { if (!p || pack.factor < 2 || !pack.barcode) return void toast.error("Factor ≥ 2 and barcode required"); if (allBarcodes.includes(pack.barcode)) return void toast.error("Barcode already used"); upd({ packs: [...(p.packs ?? []), pack] }); setPack({ ...pack, barcode: "" }); }}>Add pack</Button></div>
+        {p?.packs?.map((k) => <div key={k.barcode} className="flex justify-between border-t py-0.5">{k.name} = {k.factor} {p.unit} · {k.barcode}<button className="text-destructive" onClick={() => upd({ packs: (p.packs ?? []).filter((y) => y.barcode !== k.barcode) })}>✕</button></div>)}
+      </div>
+      <div className="panel space-y-2 p-4 text-sm">
+        <SectionTitle>Product bundles / combo packs</SectionTitle>
+        <div className="flex gap-1"><Input aria-label="Bundle name" placeholder="Bundle name" value={b.name} onChange={(e) => setB({ ...b, name: e.target.value })} /><Input aria-label="Bundle price" type="number" className="w-24" value={b.price} onChange={(e) => setB({ ...b, price: +e.target.value })} /><Input aria-label="Bundle barcode" placeholder="Barcode" value={b.barcode} onChange={(e) => setB({ ...b, barcode: e.target.value })} /></div>
+        <div className="flex gap-1"><Button size="sm" variant="outline" onClick={() => setParts((x) => x.some((y) => y.productId === pid) ? x.map((y) => y.productId === pid ? { ...y, qty: y.qty + 1 } : y) : [...x, { productId: pid, qty: 1 }])}>+ Add selected product as component</Button></div>
+        {parts.map((x) => <div key={x.productId} className="text-xs">{s.products.find((y) => y.id === x.productId)?.name} ×{x.qty}</div>)}
+        <Button size="sm" variant="hero" onClick={() => {
+          if (!b.name || !b.barcode || b.price <= 0 || parts.length < 2) return void toast.error("Name, barcode, price and at least 2 components");
+          if (allBarcodes.includes(b.barcode)) return void toast.error("Barcode already used");
+          const id = uid("bd"); setState({ ...s, bundles: [...s.bundles, { id, code: id.toUpperCase(), barcode: b.barcode, name: b.name, price: b.price, items: parts, active: true }] }); setB({ name: "", price: 0, barcode: "" }); setParts([]); toast.success("Bundle created");
+        }}>Create bundle</Button>
+        {s.bundles.map((x) => <div key={x.id} className="flex items-center justify-between border-t py-1"><span>{x.name} · {m(x.price)} · {x.barcode}<div className="text-xs text-muted-foreground">{x.items.map((i) => `${s.products.find((y) => y.id === i.productId)?.name} ×${i.qty}`).join(", ")} · sellable {sellable(s, BUNDLE + x.id)}</div></span>
+          <input type="checkbox" aria-label={`Active ${x.name}`} checked={x.active} onChange={() => setState({ ...s, bundles: s.bundles.map((y) => y.id === x.id ? { ...y, active: !y.active } : y) })} /></div>)}
       </div>
     </div>
   );
@@ -301,6 +376,7 @@ function Products({ api }: { api: Api }) {
         <Input type="number" placeholder="VAT %" aria-label="VAT %" value={f.vatPct} onChange={n("vatPct")} />
         <Button variant="hero" onClick={save}>Add product</Button>
       </div>
+      <PricingAndBundles api={api} />
       <div className="flex gap-2"><Input placeholder="Search name, SKU, barcode, brand" value={q} onChange={(e) => setQ(e.target.value)} /><select className={sel} value={cat} onChange={(e) => setCat(e.target.value)}><option value="">All categories</option>{cats.map((c) => <option key={c}>{c}</option>)}</select></div>
       <div className="panel overflow-x-auto p-2">
         <table className="w-full text-sm">
@@ -536,7 +612,7 @@ function Orders({ api }: { api: Api }) {
 function Reports({ api }: { api: Api }) {
   const s = api.state;
   const t = today();
-  const sales = s.sales.filter((x) => !x.returned);
+  const sales = s.sales.filter((x) => !x.returned && !x.voided);
   const revenue = sales.reduce((a, x) => a + x.total, 0) - s.returns.filter((r) => r.saleId && !s.sales.find((x) => x.id === r.saleId)?.returned).reduce((a, r) => a + r.value, 0);
   const cogs = sales.reduce((a, x) => a + x.lines.reduce((b, l) => b + l.cost, 0), 0);
   const byCat = new Map<string, number>(); const byProd = new Map<string, number>();
@@ -574,7 +650,7 @@ function SalesList({ api }: { api: Api }) {
       {s.sales.map((x) => (
         <div key={x.id} className="flex flex-wrap items-center gap-3 border-t py-1.5">
           <span className="font-mono">{x.id}</span><span>{x.at.slice(0, 16).replace("T", " ")}</span><span>{m(x.total)}</span><span>{x.pays.map((p) => p.method).join("+")}</span>
-          {x.returned ? <span className="chip text-destructive">returned</span> : Object.keys(x.returnedQty ?? {}).length ? <span className="chip ms-auto">partly returned — use Returns tab</span> : <Button size="sm" variant="outline" className="ms-auto" onClick={() => { try { setState(refund(s, x.id)); toast.success("Refunded; stock restored to its batches"); } catch (e) { err(e); } }}>Return / refund</Button>}
+          {x.voided ? <span className="chip text-destructive">void</span> : x.returned ? <span className="chip text-destructive">returned</span> : Object.keys(x.returnedQty ?? {}).length ? <span className="chip ms-auto">partly returned — use Returns tab</span> : <Button size="sm" variant="outline" className="ms-auto" onClick={() => { try { setState(refund(s, x.id)); toast.success("Refunded; stock restored to its batches"); } catch (e) { err(e); } }}>Return / refund</Button>}
         </div>
       ))}
     </div>
@@ -657,7 +733,7 @@ function Registers({ api }: { api: Api }) {
       <div className="panel p-4 text-sm">
         {s.registers.map((r) => {
           const ses = s.sessions.filter((x) => x.registerId === r.id); const isOpen = s.register.open && s.register.registerId === r.id;
-          const sum = sessionSummary(s.sales.filter((x) => x.registerId === r.id));
+          const sum = sessionSummary(s.sales.filter((x) => x.registerId === r.id && !x.voided));
           return (
             <div key={r.id} className="flex flex-wrap items-center gap-3 border-t py-2">
               <span className="w-44 font-medium">{r.name}</span><StatusPill status={isOpen ? "open" : r.status} />
@@ -674,14 +750,14 @@ function Registers({ api }: { api: Api }) {
         <SectionTitle>Sessions</SectionTitle>
         {s.sessions.length === 0 && <div className="text-muted-foreground">No sessions yet — open a register in POS.</div>}
         {s.sessions.map((x) => {
-          const sum = sessionSummary(s.sales.filter((y) => y.sessionId === x.id));
+          const sum = sessionSummary(s.sales.filter((y) => y.sessionId === x.id && !y.voided));
           return (
             <div key={x.id} className="border-t py-1.5">
               <button className="flex w-full flex-wrap gap-3 text-left" onClick={() => setOpen(open === x.id ? null : x.id)}>
                 <span className="font-mono text-xs">{x.id}</span><StatusPill status={x.status} /><span>{s.registers.find((r) => r.id === x.registerId)?.name}</span><span>{x.openedAt.slice(0, 16).replace("T", " ")}</span><span>{x.role}</span>
                 <span className="ms-auto">{sum.count} sales · {m(sum.total)}{x.variance !== undefined ? ` · variance ${m(x.variance)}` : ""}</span>
               </button>
-              {open === x.id && <div className="mt-1 rounded bg-surface-2 p-2 text-xs">Opening {m(x.opening)}{x.expected !== undefined && ` · expected ${m(x.expected)} · counted ${m(x.counted ?? 0)}`} · {Object.entries(sum.by).map(([k, v]) => `${k} ${m(v)}`).join(" · ") || "no payments"}</div>}
+              {open === x.id && <div className="mt-1 rounded bg-surface-2 p-2 text-xs">Opening {m(x.opening)} · cash in {m(x.cashIn ?? 0)} · cash out {m(x.cashOut ?? 0)}{x.note ? ` · note: ${x.note}` : ""}{x.expected !== undefined && ` · expected ${m(x.expected)} · counted ${m(x.counted ?? 0)}`} · {Object.entries(sum.by).map(([k, v]) => `${k} ${m(v)}`).join(" · ") || "no payments"}</div>}
             </div>
           );
         })}

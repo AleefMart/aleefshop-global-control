@@ -8,6 +8,7 @@ export type Unit = "pcs" | "kg" | "g" | "L" | "ml" | "pack";
 export type Product = {
   id: string; sku: string; barcode: string; name: string; category: string; brand: string; unit: Unit;
   price: number; cost: number; mrp: number; vatPct: number; vatInclusive: boolean; reorder: number; weighable: boolean; active: boolean;
+  tiers?: PriceTier[]; packs?: PackUnit[];
 };
 export type Batch = { id: string; productId: string; qty: number; cost: number; expiry: string; received: string };
 export type MoveType = "purchase" | "sale" | "return" | "adjustment" | "damage";
@@ -79,8 +80,9 @@ export function cartTotals(cart: CartLine[], products: Product[], promos: Promo[
   const base = cart.map((l) => {
     const p = products.find((x) => x.id === l.productId);
     if (!p) throw new Error(`unknown-product:${l.productId}`);
-    const gross = r2(p.price * l.qty);
-    const promo = bestPromoDiscount(p, l.qty, promos, today);
+    const unit = tierPrice(p.price, p.tiers, l.qty);
+    const gross = r2(unit * l.qty);
+    const promo = bestPromoDiscount({ ...p, price: unit }, l.qty, promos, today);
     const discount = Math.min(gross, r2(promo.discount + l.discount));
     return { p, l, gross, promo: promo.promo, discount, after: gross - discount };
   });
@@ -92,7 +94,7 @@ export function cartTotals(cart: CartLine[], products: Product[], promos: Promo[
     const rate = p.vatPct / 100;
     const vat = p.vatInclusive ? taxable - taxable / (1 + rate) : taxable * rate;
     const net = p.vatInclusive ? taxable : taxable + vat;
-    return { productId: p.id, name: p.name, qty: l.qty, price: p.price, gross, promo, discount: r2(discount + share), net: r2(net), vat: r2(vat) };
+    return { productId: p.id, name: p.name, qty: l.qty, price: tierPrice(p.price, p.tiers, l.qty), gross, promo, discount: r2(discount + share), net: r2(net), vat: r2(vat) };
   });
   const subtotal = r2(lines.reduce((s, x) => s + x.gross, 0));
   return {
@@ -236,4 +238,36 @@ export function sessionSummary(sales: { total: number; pays: Payment[] }[]) {
   const by: Record<string, number> = {};
   sales.forEach((x) => x.pays.forEach((p) => { by[p.method] = r2((by[p.method] ?? 0) + p.amount); }));
   return { count: sales.length, total: r2(sales.reduce((a, x) => a + x.total, 0)), by };
+}
+
+// ---- POS parity round 2 (mostofa-Adnan POSController: tiers, bundles, cash in/out, void, credit sale) ----
+export type PriceTier = { minQty: number; price: number };
+/** Wholesale / quantity tier: the tier with the highest minQty not above qty wins; otherwise the normal price. */
+export function tierPrice(price: number, tiers: PriceTier[] | undefined, qty: number) {
+  const t = [...(tiers ?? [])].filter((x) => qty >= x.minQty).sort((a, b) => b.minQty - a.minQty)[0];
+  return t ? t.price : price;
+}
+export type Bundle = { id: string; code: string; barcode: string; name: string; price: number; items: { productId: string; qty: number }[]; active: boolean };
+/** Bundles sellable = the smallest whole number every component can cover. */
+export function bundleStock(b: Bundle, stock: (productId: string) => number) {
+  if (!b.items.length) return 0;
+  return Math.min(...b.items.map((i) => Math.floor(stock(i.productId) / i.qty)));
+}
+/** Pack units: scanning a carton barcode adds factor × base units. */
+export type PackUnit = { name: string; factor: number; barcode: string };
+/** Expected drawer cash with cash in / cash out during the session. */
+export function expectedCash(opening: number, cashSales: number, cashRefunds: number, cashIn: number, cashOut: number) {
+  return r2(opening + cashSales - cashRefunds + cashIn - cashOut);
+}
+/** Cash out can never take the drawer below zero. */
+export function canCashOut(expected: number, amount: number) {
+  return amount > 0 && amount <= expected + 1e-9;
+}
+/** A sale can be voided only in the session that made it, and only if nothing was returned yet. */
+export function canVoid(sale: { sessionId?: string | undefined; returned: boolean; voided?: boolean | undefined; returnedQty?: Record<string, number> | undefined }, openSessionId: string | undefined) {
+  return !sale.voided && !sale.returned && !Object.keys(sale.returnedQty ?? {}).length && !!openSessionId && sale.sessionId === openSessionId;
+}
+/** Credit sale: whatever is not paid now goes to the customer's due (needs a customer). */
+export function creditRemainder(due: number, paidNow: number) {
+  return r2(Math.max(0, due - paidNow));
 }
