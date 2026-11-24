@@ -38,7 +38,7 @@ function CurrencyPage() {
       <PageHeader
         eyebrow={`Base ${BASE_CURRENCY} · exchangerate-api snapshot`}
         title="Currency desk"
-        desc="Every price, report and reward converts through the AED base. Edit a rate here and the whole panel recalculates."
+        desc="Every price, report and reward converts through the BDT base. Edit a rate here and the whole panel recalculates."
         actions={
           <Button
             variant="soft"

@@ -27,7 +27,7 @@ export const Route = createFileRoute("/assistant")({
 });
 
 type Msg = { role: "user" | "assistant"; content: string };
-const SUGGEST = ["এই স্কোপে সবচেয়ে বেশি বিক্রি কোন দোকানে?", "নিষ্ক্রিয় দোকানগুলোর তালিকা দাও", "এই মাসের বিক্রির সারাংশ লেখো"];
+const SUGGEST = ["কোন দোকানের জন্য কোন সাবস্ক্রিপশন প্ল্যান সস্তা হবে?", "এই স্কোপে সবচেয়ে বেশি বিক্রি কোন দোকানে?", "নিষ্ক্রিয় দোকানগুলোর তালিকা দাও", "এই মাসের বিক্রির সারাংশ লেখো"];
 
 function AssistantPage() {
   const a = useAdmin();
@@ -40,12 +40,16 @@ function AssistantPage() {
   const context = () => {
     const c = getCountry(a.scope.country);
     const m = getModule(a.scope.module);
-    const top = [...stores].sort((x, y) => y.gmvAED - x.gmvAED).slice(0, 25)
-      .map((s) => `${s.name} | ${s.country} | ${s.module} | GMV ${formatMoney(s.gmvAED, "AED")} | orders ${s.orders} | ${s.status}`);
+    const top = [...stores].sort((x, y) => y.gmvBDT - x.gmvBDT).slice(0, 25)
+      .map((s) => `${s.name} | ${s.country} | ${s.module} | GMV ${formatMoney(s.gmvBDT, "BDT")} | orders ${s.orders} | ${s.status}`);
     return [
       `Scope: country=${c?.name ?? "Global"}, module=${m?.name ?? "All"}, display currency=${currency}`,
       `Summary: GMV ${formatMoney(summary.gmv, currency)}, orders ${summary.orders}, stores ${summary.stores}, active ${summary.active}`,
-      "Top stores (GMV in AED):", ...top,
+      "Top stores (GMV in BDT):", ...top,
+      "Points rule: 1 unit of the member's currency = 100 points; country change converts points by real value through BDT.",
+      "Subscription plans (fee BDT/period, default commission%, type):",
+      ...a.plans.map((p) => `${p.name} | ${p.type} | fee ${p.feeBDT} | commission ${p.commissionPct}% | categories ${JSON.stringify(p.categoryRates ?? {})} | groups ${Array.isArray(p.groups) ? p.groups.join(",") : "all"}`),
+      "Store cost per month = monthly fee (yearly/12) + monthly GMV × commission%. Recommend the lowest-cost plan that includes needed features.",
     ].join("\n");
   };
 

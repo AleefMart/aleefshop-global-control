@@ -2,9 +2,9 @@ import { convert, type RateTable } from "./currency";
 import { hash, type Store } from "./network";
 
 export function summarize(stores: Store[], currency: string, rates: RateTable) {
-  const gmvAED = stores.reduce((a, s) => a + s.gmvAED, 0);
+  const gmvBDT = stores.reduce((a, s) => a + s.gmvBDT, 0);
   const orders = stores.reduce((a, s) => a + s.orders, 0);
-  const gmv = convert(gmvAED, "AED", currency, rates);
+  const gmv = convert(gmvBDT, "BDT", currency, rates);
   return {
     gmv,
     orders,

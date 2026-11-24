@@ -26,7 +26,7 @@ export function StoreTable({ stores, currency }: { stores: Store[]; currency: st
               <td className="py-2.5"><span className="chip">{s.commissionModel}</span></td>
               <td className="py-2.5"><StatusPill status={s.status} /></td>
               <td className="py-2.5 font-mono">{s.orders.toLocaleString()}</td>
-              <td className="py-2.5 font-mono">{formatMoney(convert(s.gmvAED, "AED", currency, a.rates), currency, { compact: true })}</td>
+              <td className="py-2.5 font-mono">{formatMoney(convert(s.gmvBDT, "BDT", currency, a.rates), currency, { compact: true })}</td>
             </tr>
           ))}
         </tbody>

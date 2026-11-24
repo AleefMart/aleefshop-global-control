@@ -10,7 +10,7 @@ import { Switch } from "@/components/ui/switch";
 import { convert, formatMoney } from "@/lib/admin/currency";
 import { COUNTRIES, getCountry } from "@/lib/admin/geo";
 import {
-  pointsEarned, redeemValue, resolveRewardRules, REWARD_PROGRAMS, type RewardRules,
+  pointsEarned, pointsToMoney, redeemValue, resolveRewardRules, REWARD_PROGRAMS, type RewardRules,
 } from "@/lib/admin/rewards";
 import { useAdmin } from "@/lib/admin/store";
 import { cn } from "@/lib/utils";
@@ -28,8 +28,7 @@ export const Route = createFileRoute("/rewards")({
 });
 
 const FIELDS: { key: keyof RewardRules; label: string; hint: string; step?: string }[] = [
-  { key: "earnPointsPerUSD", label: "Points per 1 USD spent", hint: "earn rate on settled orders", step: "0.1" },
-  { key: "pointValueUSD", label: "Value of 1 point (USD)", hint: "redemption value", step: "0.001" },
+  { key: "earnPct", label: "Earn % of order value", hint: "returned as points · 1 unit = 100 pts", step: "0.1" },
   { key: "minRedeemPoints", label: "Minimum to redeem", hint: "points" },
   { key: "expiryDays", label: "Expiry", hint: "days after earning" },
   { key: "crossBorderFeePct", label: "Cross-border fee %", hint: "when redeemed outside home country", step: "0.5" },
@@ -59,7 +58,7 @@ function RewardsPage() {
       <PageHeader
         eyebrow={country ? `${country.flag} ${country.name} override layer` : "Global reward rules"}
         title="Rewards & conversion"
-        desc="Points are earned on the USD value of a settled order and redeemed in the currency of where the member is right now. Country overrides never change Global rules."
+        desc="1 unit of currency = 100 points. Points are earned as a % of a settled order in the local currency, convert by real value through the BDT base, and are redeemed in the currency of where the member is right now. Country overrides never change Global rules."
       />
 
       <div className="grid gap-6 xl:grid-cols-[1.1fr_1fr]">
@@ -123,9 +122,9 @@ function RewardsPage() {
               return (
                 <tr key={c.code} className="border-b last:border-0 hover:bg-surface">
                   <td className="py-2.5 font-medium">{c.flag} {c.name}</td>
-                  <td className="py-2.5 font-mono">{r.earnPointsPerUSD} / USD</td>
+                  <td className="py-2.5 font-mono">{r.earnPct}%</td>
                   <td className="py-2.5 font-mono">{pointsEarned(100, c.currency, r, a.rates)} pts</td>
-                  <td className="py-2.5 font-mono text-saffron">{formatMoney(convert(1000 * r.pointValueUSD, "USD", c.currency, a.rates), c.currency)}</td>
+                  <td className="py-2.5 font-mono text-saffron">{formatMoney(pointsToMoney(1000), c.currency)}</td>
                   <td className="py-2.5 font-mono">{r.minRedeemPoints}</td>
                   <td className="py-2.5"><span className={cn("chip", has && "!border-saffron/40 !text-saffron")}>{has ? "country override" : "global"}</span></td>
                 </tr>
@@ -214,7 +213,7 @@ function Simulator() {
           <div className="eyebrow">Points earned</div>
           <div className="mt-1 font-display text-3xl font-bold text-primary">{earned.toLocaleString()}</div>
           <div className="text-xs text-muted-foreground">
-            {formatMoney(Number(amount) || 0, homeC.currency)} = {formatMoney(convert(Number(amount) || 0, homeC.currency, "USD", a.rates), "USD")} × {rules.earnPointsPerUSD}
+            {formatMoney(Number(amount) || 0, homeC.currency)} × {rules.earnPct}% × 100 pts/{homeC.currency}
           </div>
         </div>
         <div className="rounded-xl border bg-surface p-4">

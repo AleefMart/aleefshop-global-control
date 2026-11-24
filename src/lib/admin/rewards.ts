@@ -1,11 +1,12 @@
 import { convert, DEFAULT_RATES, type RateTable } from "./currency";
 import { getCountry } from "./geo";
 
+/** Fixed platform rule: 1 unit of any currency = 100 points (points are valued in the member's currency). */
+export const POINTS_PER_UNIT = 100;
+
 export type RewardRules = {
-  /** Points earned per 1 USD of settled order value. */
-  earnPointsPerUSD: number;
-  /** Cash value of one point, in USD. */
-  pointValueUSD: number;
+  /** Share of settled order value returned as points, in %. */
+  earnPct: number;
   minRedeemPoints: number;
   expiryDays: number;
   /** Fee taken when a member redeems outside their home country. */
@@ -17,8 +18,7 @@ export type RewardRules = {
 export type RewardOverrides = Record<string, Partial<RewardRules>>;
 
 export const GLOBAL_REWARD_RULES: RewardRules = {
-  earnPointsPerUSD: 1,
-  pointValueUSD: 0.01,
+  earnPct: 1,
   minRedeemPoints: 500,
   expiryDays: 365,
   crossBorderFeePct: 2,
@@ -26,9 +26,9 @@ export const GLOBAL_REWARD_RULES: RewardRules = {
 };
 
 export const SEED_REWARD_OVERRIDES: RewardOverrides = {
-  BD: { earnPointsPerUSD: 1.5 },
-  PK: { earnPointsPerUSD: 1.5, minRedeemPoints: 300 },
-  AE: { pointValueUSD: 0.012 },
+  BD: { earnPct: 1.5 },
+  PK: { earnPct: 1.5, minRedeemPoints: 300 },
+  AE: { earnPct: 1.2 },
 };
 
 /** Country override layered on top of Global. Never mutates the global object. */
@@ -41,15 +41,20 @@ export function resolveRewardRules(
   return { ...global, ...(overrides[country] ?? {}) };
 }
 
-export function pointsEarned(
-  amount: number,
-  currency: string,
-  rules: RewardRules,
-  rates: RateTable = DEFAULT_RATES,
-): number {
+/** Points for an order, in the order's own currency: value × earn% × 100. */
+export function pointsEarned(amount: number, _currency: string, rules: RewardRules, _rates: RateTable = DEFAULT_RATES): number {
   if (amount <= 0) return 0;
-  const usd = convert(amount, currency, "USD", rates);
-  return Math.floor(usd * rules.earnPointsPerUSD);
+  return Math.floor(amount * (rules.earnPct / 100) * POINTS_PER_UNIT + 1e-9);
+}
+
+/** Cash value of points in their own currency. */
+export function pointsToMoney(points: number): number {
+  return points / POINTS_PER_UNIT;
+}
+
+/** When a member's country changes, the balance keeps its real value: convert through BDT, re-express at 100 pts/unit. */
+export function convertPoints(points: number, from: string, to: string, rates: RateTable = DEFAULT_RATES): number {
+  return Math.round(convert(pointsToMoney(points), from, to, rates) * POINTS_PER_UNIT);
 }
 
 export type Redemption = {
@@ -76,10 +81,10 @@ export function redeemValue(args: {
   const crossBorder = !!location && location.code !== home.code;
   const currency = rules.redeemAtLocation && location ? location.currency : home.currency;
   const feePct = crossBorder ? rules.crossBorderFeePct : 0;
-  const usd = args.points * rules.pointValueUSD * (1 - feePct / 100);
+  const homeValue = pointsToMoney(args.points) * (1 - feePct / 100);
   return {
     currency,
-    amount: convert(usd, "USD", currency, rates),
+    amount: convert(homeValue, home.currency, currency, rates),
     feePct,
     crossBorder,
     eligible: args.points >= rules.minRedeemPoints,

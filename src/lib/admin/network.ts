@@ -27,7 +27,7 @@ export type Store = {
   cityName: string;
   status: StoreStatus;
   rating: number;
-  gmvAED: number; // trailing 30 days, settled, AED base
+  gmvBDT: number; // trailing 30 days, settled, BDT base
   orders: number;
   commissionModel: "commission" | "subscription";
 };
@@ -43,7 +43,7 @@ const NAMES: Record<ModuleId, string[]> = {
   electronics: ["Volt Gadgets", "Circuit City"],
 };
 
-const AVG_TICKET_AED: Record<ModuleId, number> = {
+const AVG_TICKET_BDT: Record<ModuleId, number> = {
   grocery: 95, pharmacy: 70, restaurant: 55, b2b: 1400, ecommerce: 180, parcel: 25, fashion: 160, electronics: 620,
 };
 
@@ -61,7 +61,7 @@ function buildStores(): Store[] {
             const module = c.modules[(offset + i) % c.modules.length]!;
             const names = NAMES[module];
             const orders = Math.round((120 + (h % 900)) * scale);
-            const gmvAED = orders * AVG_TICKET_AED[module] * (0.8 + ((h >> 8) % 40) / 100);
+            const gmvBDT = orders * AVG_TICKET_BDT[module] * 33.46 * (0.8 + ((h >> 8) % 40) / 100);
             out.push({
               id: `${a.id}-s${i}`,
               name: `${a.name} ${names[(h >> 4) % names.length]}`,
@@ -75,7 +75,7 @@ function buildStores(): Store[] {
               cityName: city.name,
               status: h % 13 === 0 ? "pending" : h % 29 === 0 ? "suspended" : "active",
               rating: 3.6 + ((h >> 3) % 14) / 10,
-              gmvAED,
+              gmvBDT,
               orders,
               commissionModel: h % 4 === 0 ? "subscription" : "commission",
             });
@@ -113,7 +113,7 @@ function buildZones(): Zone[] {
         country: c.code,
         regionId: r.id,
         cityIds: r.cities.map((x) => x.id),
-        deliveryCharge: Math.round(convert(10, "AED", c.currency)),
+        deliveryCharge: Math.round(convert(330, "BDT", c.currency)),
         chargeType: "flat",
         cod: c.code !== "GB" && c.code !== "US",
         digital: true,

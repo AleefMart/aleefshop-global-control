@@ -9,35 +9,35 @@ import { EMPTY_SCOPE, filterStores, seedModuleMatrix } from "@/lib/admin/scope";
 import { resolveSetting, seedGlobalSettings } from "@/lib/admin/settings";
 
 describe("multi-currency conversion", () => {
-  it("converts BDT to USD through the AED base", () => {
-    expect(convert(1000, "BDT", "USD")).toBeCloseTo((1000 / 33.46) * 0.27, 6);
+  it("converts BDT to USD through the BDT base", () => {
+    expect(convert(1000, "BDT", "USD")).toBeCloseTo(8.0693, 3);
   });
 });
 
 describe("reward points", () => {
-  it("Bangladesh earns 1.5 points per USD of order value", () => {
+  it("Bangladesh earns 1.5% of order value as points (100 pts = 1 BDT)", () => {
     const rules = resolveRewardRules(GLOBAL_REWARD_RULES, SEED_REWARD_OVERRIDES, "BD");
-    expect(pointsEarned(1000, "BDT", rules)).toBe(12);
+    expect(pointsEarned(1000, "BDT", rules)).toBe(1500);
   });
 
   it("a country override never changes the Global rules", () => {
     const global = { ...GLOBAL_REWARD_RULES };
-    resolveRewardRules(global, { BD: { earnPointsPerUSD: 9 } }, "BD");
-    expect(global.earnPointsPerUSD).toBe(1);
+    resolveRewardRules(global, { BD: { earnPct: 9 } }, "BD");
+    expect(global.earnPct).toBe(1);
   });
 
   it("redeems in the current-location currency with the cross-border fee", () => {
     const r = redeemValue({ points: 1000, homeCountry: "BD", locationCountry: "AE", global: GLOBAL_REWARD_RULES, overrides: SEED_REWARD_OVERRIDES });
     expect(r.currency).toBe("AED");
     expect(r.feePct).toBe(2);
-    expect(r.amount).toBeCloseTo(9.8 / 0.27, 4);
+    expect(r.amount).toBeCloseTo(9.8 / 33.46, 6);
   });
 
   it("redeems at home with no fee in the home currency", () => {
     const r = redeemValue({ points: 1000, homeCountry: "BD", locationCountry: "BD", global: GLOBAL_REWARD_RULES, overrides: SEED_REWARD_OVERRIDES });
     expect(r.currency).toBe("BDT");
     expect(r.feePct).toBe(0);
-    expect(r.amount).toBeCloseTo((10 / 0.27) * 33.46, 4);
+    expect(r.amount).toBeCloseTo(10, 6);
   });
 });
 

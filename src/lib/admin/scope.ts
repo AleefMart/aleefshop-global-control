@@ -21,7 +21,7 @@ export const EMPTY_SCOPE: Scope = {
 
 export function displayCurrency(scope: Scope): string {
   if (scope.currency !== "AUTO") return scope.currency;
-  return getCountry(scope.country)?.currency ?? "USD";
+  return getCountry(scope.country)?.currency ?? "BDT";
 }
 
 export type ModuleMatrix = Record<string, ModuleId[]>;

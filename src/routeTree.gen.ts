@@ -20,6 +20,7 @@ import { Route as ReportsRouteImport } from './routes/reports'
 import { Route as RewardsRouteImport } from './routes/rewards'
 import { Route as SettingsRouteImport } from './routes/settings'
 import { Route as StoresRouteImport } from './routes/stores'
+import { Route as SubscriptionsRouteImport } from './routes/subscriptions'
 import { Route as ZonesRouteImport } from './routes/zones'
 import { Route as WorkspaceModuleIdIndexRouteImport } from './routes/workspace/$moduleId/index'
 import { Route as WorkspaceModuleIdFeatureIdRouteImport } from './routes/workspace/$moduleId/$featureId'
@@ -79,6 +80,11 @@ const StoresRoute = StoresRouteImport.update({
   path: '/stores',
   getParentRoute: () => rootRouteImport,
 } as any)
+const SubscriptionsRoute = SubscriptionsRouteImport.update({
+  id: '/subscriptions',
+  path: '/subscriptions',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ZonesRoute = ZonesRouteImport.update({
   id: '/zones',
   path: '/zones',
@@ -108,6 +114,7 @@ export interface FileRoutesByFullPath {
   '/rewards': typeof RewardsRoute
   '/settings': typeof SettingsRoute
   '/stores': typeof StoresRoute
+  '/subscriptions': typeof SubscriptionsRoute
   '/zones': typeof ZonesRoute
   '/workspace/$moduleId/$featureId': typeof WorkspaceModuleIdFeatureIdRoute
   '/workspace/$moduleId/': typeof WorkspaceModuleIdIndexRoute
@@ -124,6 +131,7 @@ export interface FileRoutesByTo {
   '/rewards': typeof RewardsRoute
   '/settings': typeof SettingsRoute
   '/stores': typeof StoresRoute
+  '/subscriptions': typeof SubscriptionsRoute
   '/zones': typeof ZonesRoute
   '/workspace/$moduleId/$featureId': typeof WorkspaceModuleIdFeatureIdRoute
   '/workspace/$moduleId': typeof WorkspaceModuleIdIndexRoute
@@ -141,6 +149,7 @@ export interface FileRoutesById {
   '/rewards': typeof RewardsRoute
   '/settings': typeof SettingsRoute
   '/stores': typeof StoresRoute
+  '/subscriptions': typeof SubscriptionsRoute
   '/zones': typeof ZonesRoute
   '/workspace/$moduleId/$featureId': typeof WorkspaceModuleIdFeatureIdRoute
   '/workspace/$moduleId/': typeof WorkspaceModuleIdIndexRoute
@@ -159,6 +168,7 @@ export interface FileRouteTypes {
     | '/rewards'
     | '/settings'
     | '/stores'
+    | '/subscriptions'
     | '/zones'
     | '/workspace/$moduleId/$featureId'
     | '/workspace/$moduleId/'
@@ -175,6 +185,7 @@ export interface FileRouteTypes {
     | '/rewards'
     | '/settings'
     | '/stores'
+    | '/subscriptions'
     | '/zones'
     | '/workspace/$moduleId/$featureId'
     | '/workspace/$moduleId'
@@ -191,6 +202,7 @@ export interface FileRouteTypes {
     | '/rewards'
     | '/settings'
     | '/stores'
+    | '/subscriptions'
     | '/zones'
     | '/workspace/$moduleId/$featureId'
     | '/workspace/$moduleId/'
@@ -208,6 +220,7 @@ export interface RootRouteChildren {
   RewardsRoute: typeof RewardsRoute
   SettingsRoute: typeof SettingsRoute
   StoresRoute: typeof StoresRoute
+  SubscriptionsRoute: typeof SubscriptionsRoute
   ZonesRoute: typeof ZonesRoute
   WorkspaceModuleIdFeatureIdRoute: typeof WorkspaceModuleIdFeatureIdRoute
   WorkspaceModuleIdIndexRoute: typeof WorkspaceModuleIdIndexRoute
@@ -292,6 +305,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof StoresRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/subscriptions': {
+      id: '/subscriptions'
+      path: '/subscriptions'
+      fullPath: '/subscriptions'
+      preLoaderRoute: typeof SubscriptionsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/zones': {
       id: '/zones'
       path: '/zones'
@@ -328,6 +348,7 @@ const rootRouteChildren: RootRouteChildren = {
   RewardsRoute: RewardsRoute,
   SettingsRoute: SettingsRoute,
   StoresRoute: StoresRoute,
+  SubscriptionsRoute: SubscriptionsRoute,
   ZonesRoute: ZonesRoute,
   WorkspaceModuleIdFeatureIdRoute: WorkspaceModuleIdFeatureIdRoute,
   WorkspaceModuleIdIndexRoute: WorkspaceModuleIdIndexRoute,

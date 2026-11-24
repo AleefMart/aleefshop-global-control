@@ -5,6 +5,7 @@ import { getCountry, type CountryStatus } from "./geo";
 import { translate, LANGUAGES, type Lang, type TKey } from "./i18n";
 import type { ModuleId } from "./modules";
 import { SEED_ZONES, type Zone } from "./network";
+import { SEED_PLANS, type Plan, type StoreControl } from "./plans";
 import {
   GLOBAL_REWARD_RULES, SEED_REWARD_OVERRIDES, type RewardOverrides, type RewardRules,
 } from "./rewards";
@@ -33,6 +34,9 @@ type Data = {
   countryStatus: Record<string, CountryStatus>;
   features: Record<string, boolean>; // "<country|GLOBAL>:<module>:<feature>"
   addons: Record<string, string[]>; // addon -> scopes installed
+  plans: Plan[];
+  storePlans: Record<string, string>; // storeId -> planId (unset = seeded)
+  storeControls: Record<string, StoreControl>;
   audit: AuditEntry[];
 };
 
@@ -41,7 +45,7 @@ const seed = (): Data => ({
   lang: "en",
   location: null,
   rates: { ...DEFAULT_RATES },
-  activeCurrencies: ["AED", "USD", "EUR", "GBP", "BDT", "SAR", "INR", "PKR", "MYR", "QAR", "OMR", "KWD", "SGD"],
+  activeCurrencies: ["BDT", "AED", "USD", "EUR", "GBP", "SAR", "INR", "PKR", "MYR", "QAR", "OMR", "KWD", "SGD"],
   globalSettings: seedGlobalSettings(),
   overrides: structuredClone(SEED_COUNTRY_OVERRIDES),
   policies: structuredClone(SEED_POLICIES),
@@ -53,10 +57,13 @@ const seed = (): Data => ({
   countryStatus: {},
   features: { "PK:grocery:subscription-basket": false, "GLOBAL:restaurant:aggregator": false, "BD:restaurant:aggregator": true },
   addons: { "group-buy": ["GLOBAL"], "live-commerce": ["BD", "AE"], "pos-hardware": ["GLOBAL"], "fleet": ["BD", "AE", "SA"] },
+  plans: structuredClone(SEED_PLANS),
+  storePlans: {},
+  storeControls: {},
   audit: [],
 });
 
-const KEY = "aleefshop-orbit-v1";
+const KEY = "aleefshop-orbit-v2-bdt";
 
 type Ctx = Data & {
   hydrated: boolean;

@@ -101,7 +101,7 @@ function Dashboard() {
         <Kpi icon={<Wallet className="size-4" />} label="Net revenue" value={formatMoney(summary.netRevenue, currency, { compact: true })} hint="blended take rate 18.4%" delta={9.1} />
         <Kpi icon={<ShoppingCart className="size-4" />} label="Orders today" value={Math.round(summary.orders / 30).toLocaleString()} hint="across storefronts in scope" delta={6.3} />
         <Kpi icon={<StoreIcon className="size-4" />} label="Active stores" value={`${summary.active}/${summary.stores}`} hint="pending + suspended excluded" delta={2.4} />
-        <Kpi icon={<Gift className="size-4" />} label="Reward points accrued" value={points.toLocaleString()} hint={`${rules.earnPointsPerUSD} pt / USD · 1 pt = ${formatMoney(rules.pointValueUSD, "USD")}`} delta={11.8} />
+        <Kpi icon={<Gift className="size-4" />} label="Reward points accrued" value={points.toLocaleString()} hint={`${rules.earnPct}% back · 1 ${currency} = 100 pts`} delta={11.8} />
       </div>
 
       <div className="grid gap-6 xl:grid-cols-[1.6fr_1fr]">
@@ -232,10 +232,10 @@ function RegionBreakdown() {
 function ModuleMix() {
   const a = useAdmin();
   const { stores, currency } = useScoped();
-  const total = stores.reduce((x, s) => x + s.gmvAED, 0) || 1;
+  const total = stores.reduce((x, s) => x + s.gmvBDT, 0) || 1;
   const rows = MODULES.map((m) => {
     const ms = stores.filter((s) => s.module === m.id);
-    return { m, share: ms.reduce((x, s) => x + s.gmvAED, 0) / total, sum: summarize(ms, currency, a.rates) };
+    return { m, share: ms.reduce((x, s) => x + s.gmvBDT, 0) / total, sum: summarize(ms, currency, a.rates) };
   }).filter((r) => r.sum.stores > 0);
   return (
     <section className="panel p-5">
