@@ -35,6 +35,6 @@ Public: GET countries, countries/{iso2}, currencies, convert, points/convert, mo
 Auth (Sanctum): PATCH countries/{iso2}, PATCH currencies/{code}, POST/PATCH/DELETE modules, POST modules/{slug}/categories, POST/PATCH/DELETE zones, GET settings/definitions, PUT settings, GET/POST/PATCH policies, POST policies/{id}/publish, CRUD tax-rules, POST translate, POST translate/detect
 
 ## Verified
-Ran on a fresh Laravel 12 + PHP 8.3 + SQLite: 24 tests, 66 assertions pass (11 rule unit tests, 8 API tests, 3 admin page tests).
+Ran on a fresh Laravel 12 + PHP 8.3 + SQLite: 22 Core tests pass (11 rule unit tests, 8 API tests, 3 admin page tests).
 Not verified: MySQL-specific behaviour, live Google Translate calls (no key), mail delivery of policy notifications.
 Exchange rates in the seeder are demo values — connect a live rate feed before go-live.
