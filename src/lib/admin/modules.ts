@@ -84,6 +84,7 @@ export const MODULES: BusinessModule[] = [
       { id: "care", name: "Patient care", features: [
         f("refill", "Refill reminders", "Automatic chronic medicine reminders"),
         f("pharmacy-holds", "Pharmacy holds", "Reserve medicine for pick-up"),
+        f("pharmacy-pos", "Pharmacy POS", "Dedicated pharmacy counter (PharmacyPosController)"),
       ]},
     ],
   },
@@ -104,6 +105,8 @@ export const MODULES: BusinessModule[] = [
       { id: "kitchen", name: "Kitchen production", features: [
         f("production", "Production planning", "Batch prep and production runs"),
         f("wastage", "Wastage log", "Track spoiled and returned food"),
+        f("restaurant-pos", "Restaurant POS & orders", "Restaurant POS, orders, menu (ResturentPosController)"),
+        f("production-report", "Production & restaurant reports", "Kitchen production and restaurant reports"),
       ]},
       { id: "delivery", name: "Delivery & aggregators", features: [
         f("time-slots", "Delivery time slots", "Prep and delivery windows"),
@@ -223,8 +226,62 @@ export function getModule(id: string | null | undefined): BusinessModule | undef
   return MODULES.find((m) => m.id === id);
 }
 
+/**
+ * Store ERP core merged from the `mostofa-Adnan` Laravel branch
+ * (app/Http/Controllers/StorePanel/*). Shared by every engine.
+ */
+export const ERP_CORE_GROUPS: CapabilityGroup[] = [
+  { id: "erp-sales", name: "Sales & POS", features: [
+    f("pos-register", "POS register", "Open/close register sessions (PosRegisterController)"),
+    f("sales", "Sales & invoices", "Sale, delivery and quick price (SaleController)"),
+    f("sale-returns", "Sale returns", "POS and sale returns (SaleReturnController)"),
+    f("online-orders", "Online orders", "Ecommerce orders, shipments, delivery assignment"),
+    f("barcode-labels", "Barcode labels", "Barcode and label printing"),
+  ]},
+  { id: "erp-inventory", name: "Inventory", features: [
+    f("warehouses", "Warehouses", "Warehouse master (Inventory/WarehouseController)"),
+    f("stock-transfers", "Stock transfers", "Transfer between warehouses"),
+    f("opening-stock", "Opening stock", "Opening balances per product"),
+    f("stock-adjustment", "Stock adjustment", "Damage, loss and count corrections"),
+    f("products-master", "Products, units & brands", "Products, units, brands, attributes, bundles"),
+  ]},
+  { id: "erp-purchase", name: "Purchase & suppliers", features: [
+    f("purchases", "Purchases & purchase POS", "Purchases with GRN receiving"),
+    f("purchase-return", "Purchase returns", "Return goods to suppliers"),
+    f("suppliers", "Suppliers & payments", "Supplier ledger, payments, statements"),
+  ]},
+  { id: "erp-customers", name: "Customers", features: [
+    f("customers", "Customers & payments", "Customer ledger, payments, statements"),
+    f("store-points", "Store point wallet", "Store-level point wallet"),
+  ]},
+  { id: "erp-accounts", name: "Accounting", features: [
+    f("chart-accounts", "Chart of accounts", "Accounts and cash accounts"),
+    f("journals", "Journals", "Accounting journal entries"),
+    f("expenses", "Expenses & types", "Expense entries and categories"),
+    f("balance-sheet", "Balance sheet", "Balance sheet and closing report"),
+    f("vat-settings", "VAT settings", "Store VAT configuration"),
+  ]},
+  { id: "erp-hr", name: "HR & payroll", features: [
+    f("staff", "Staff & designations", "Employees and designations"),
+    f("salary-sheet", "Salary sheets & payments", "Payroll runs and salary payments"),
+    f("staff-advance", "Staff advances", "Advance salary tracking"),
+  ]},
+  { id: "erp-logistics", name: "Courier & fleet", features: [
+    f("courier-shipments", "Courier shipments", "Courier services, branches, cargo, deliveries"),
+    f("vehicles", "Vehicles", "Fleet vehicles"),
+    f("delivery-men", "Delivery men", "Store riders"),
+  ]},
+  { id: "erp-reports", name: "ERP reports", features: [
+    f("profit-report", "Profit reports", "Profit, customer profit, rapid report"),
+    f("stock-report", "Stock & asset value", "Stock and asset value reports"),
+    f("finance-reports", "Income, expense & purchase", "Income, expense, purchase, sales reports"),
+    f("staff-salary-report", "Staff & salary reports", "Staff and salary reports"),
+    f("activity-log", "Activity log", "Store user activity log"),
+  ]},
+];
+
 export function allGroups(m: BusinessModule): CapabilityGroup[] {
-  return [...m.groups, COMMON_GROUP];
+  return [...m.groups, ...ERP_CORE_GROUPS, COMMON_GROUP];
 }
 
 export function findFeature(m: BusinessModule, featureId: string) {
