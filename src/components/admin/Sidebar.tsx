@@ -1,7 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import {
   ArrowLeft, BarChart3, Boxes, Building2, Coins, FileText, Gift, Globe2, Languages, LayoutDashboard,
-  MapPinned, Puzzle, Scale, Settings2, ShieldCheck, Sparkles, CreditCard, Store as StoreIcon, ToggleRight,
+  MapPinned, Puzzle, Scale, Settings2, ShieldCheck, ShoppingBasket, Sparkles, CreditCard, Store as StoreIcon, ToggleRight,
 } from "lucide-react";
 import type { ReactNode } from "react";
 
@@ -90,9 +90,10 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
           <L to="/stores" icon={<StoreIcon />}>{t("stores")}</L>
           <L to="/zones" icon={<MapPinned />}>{t("zones")}</L>
           <L to="/addons" icon={<Puzzle />}>{t("addons")}</L>
-          <L to="/subscriptions" icon={<CreditCard />}>প্ল্যান ও স্টোর অ্যাক্সেস</L>
+          <L to="/subscriptions" icon={<CreditCard />}>Plans & store access</L>
           <L to="/reports" icon={<BarChart3 />}>{t("reports")}</L>
-          <L to="/assistant" icon={<Sparkles />}>AI সহকারী</L>
+          <L to="/assistant" icon={<Sparkles />}>AI assistant</L>
+          <L to="/grocery" icon={<ShoppingBasket />}>Grocery store panel</L>
         </Section>
 
         <Section title={country ? `${country.flag} ${t("countryWorkspace")}` : `${t("settings")} · ${t("global")}`}>

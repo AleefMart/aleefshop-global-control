@@ -14,6 +14,7 @@ import { Route as AddonsRouteImport } from './routes/addons'
 import { Route as AssistantRouteImport } from './routes/assistant'
 import { Route as CountriesRouteImport } from './routes/countries'
 import { Route as CurrencyRouteImport } from './routes/currency'
+import { Route as GroceryRouteImport } from './routes/grocery'
 import { Route as LanguagesRouteImport } from './routes/languages'
 import { Route as ModulesRouteImport } from './routes/modules'
 import { Route as ReportsRouteImport } from './routes/reports'
@@ -48,6 +49,11 @@ const CountriesRoute = CountriesRouteImport.update({
 const CurrencyRoute = CurrencyRouteImport.update({
   id: '/currency',
   path: '/currency',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const GroceryRoute = GroceryRouteImport.update({
+  id: '/grocery',
+  path: '/grocery',
   getParentRoute: () => rootRouteImport,
 } as any)
 const LanguagesRoute = LanguagesRouteImport.update({
@@ -108,6 +114,7 @@ export interface FileRoutesByFullPath {
   '/assistant': typeof AssistantRoute
   '/countries': typeof CountriesRoute
   '/currency': typeof CurrencyRoute
+  '/grocery': typeof GroceryRoute
   '/languages': typeof LanguagesRoute
   '/modules': typeof ModulesRoute
   '/reports': typeof ReportsRoute
@@ -125,6 +132,7 @@ export interface FileRoutesByTo {
   '/assistant': typeof AssistantRoute
   '/countries': typeof CountriesRoute
   '/currency': typeof CurrencyRoute
+  '/grocery': typeof GroceryRoute
   '/languages': typeof LanguagesRoute
   '/modules': typeof ModulesRoute
   '/reports': typeof ReportsRoute
@@ -143,6 +151,7 @@ export interface FileRoutesById {
   '/assistant': typeof AssistantRoute
   '/countries': typeof CountriesRoute
   '/currency': typeof CurrencyRoute
+  '/grocery': typeof GroceryRoute
   '/languages': typeof LanguagesRoute
   '/modules': typeof ModulesRoute
   '/reports': typeof ReportsRoute
@@ -162,6 +171,7 @@ export interface FileRouteTypes {
     | '/assistant'
     | '/countries'
     | '/currency'
+    | '/grocery'
     | '/languages'
     | '/modules'
     | '/reports'
@@ -179,6 +189,7 @@ export interface FileRouteTypes {
     | '/assistant'
     | '/countries'
     | '/currency'
+    | '/grocery'
     | '/languages'
     | '/modules'
     | '/reports'
@@ -196,6 +207,7 @@ export interface FileRouteTypes {
     | '/assistant'
     | '/countries'
     | '/currency'
+    | '/grocery'
     | '/languages'
     | '/modules'
     | '/reports'
@@ -214,6 +226,7 @@ export interface RootRouteChildren {
   AssistantRoute: typeof AssistantRoute
   CountriesRoute: typeof CountriesRoute
   CurrencyRoute: typeof CurrencyRoute
+  GroceryRoute: typeof GroceryRoute
   LanguagesRoute: typeof LanguagesRoute
   ModulesRoute: typeof ModulesRoute
   ReportsRoute: typeof ReportsRoute
@@ -261,6 +274,13 @@ declare module '@tanstack/react-router' {
       path: '/currency'
       fullPath: '/currency'
       preLoaderRoute: typeof CurrencyRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/grocery': {
+      id: '/grocery'
+      path: '/grocery'
+      fullPath: '/grocery'
+      preLoaderRoute: typeof GroceryRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/languages': {
@@ -342,6 +362,7 @@ const rootRouteChildren: RootRouteChildren = {
   AssistantRoute: AssistantRoute,
   CountriesRoute: CountriesRoute,
   CurrencyRoute: CurrencyRoute,
+  GroceryRoute: GroceryRoute,
   LanguagesRoute: LanguagesRoute,
   ModulesRoute: ModulesRoute,
   ReportsRoute: ReportsRoute,
