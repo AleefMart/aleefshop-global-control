@@ -8,7 +8,7 @@ export type Unit = "pcs" | "kg" | "g" | "L" | "ml" | "pack";
 export type Product = {
   id: string; sku: string; barcode: string; name: string; category: string; brand: string; unit: Unit;
   price: number; cost: number; mrp: number; vatPct: number; vatInclusive: boolean; reorder: number; weighable: boolean; active: boolean;
-  tiers?: PriceTier[]; packs?: PackUnit[];
+  tiers?: PriceTier[]; packs?: PackUnit[]; sub?: string; company?: string; supplier?: string;
 };
 export type Batch = { id: string; productId: string; qty: number; cost: number; expiry: string; received: string };
 export type MoveType = "purchase" | "sale" | "return" | "adjustment" | "damage";
@@ -19,7 +19,7 @@ export type Promo = {
 };
 export type CartLine = { productId: string; qty: number; discount: number };
 export type Customer = { id: string; name: string; phone: string; points: number; credit: number; creditLimit: number; wallet?: number };
-export type Payment = { method: "cash" | "card" | "bkash" | "credit"; amount: number };
+export type Payment = { method: "cash" | "card" | "bank" | "bkash" | "wallet" | "qr" | "cod" | "credit"; amount: number; ref?: string };
 
 const r2 = (n: number) => Math.round(n * 100) / 100;
 
@@ -270,4 +270,33 @@ export function canVoid(sale: { sessionId?: string | undefined; returned: boolea
 /** Credit sale: whatever is not paid now goes to the customer's due (needs a customer). */
 export function creditRemainder(due: number, paidNow: number) {
   return r2(Math.max(0, due - paidNow));
+}
+
+// ---- Dual POS merge (AleefMart V6.2 Dual POS + mostofa-Adnan POS flow) ----
+export const FULFILMENT = ["takeaway", "store_delivery", "aleefmart_delivery", "third_party", "self_delivery"] as const;
+export type Fulfilment = (typeof FULFILMENT)[number];
+export const FULFILMENT_LABEL: Record<Fulfilment, string> = {
+  takeaway: "Take Away / Counter", store_delivery: "Store Delivery", aleefmart_delivery: "AleefMart Delivery", third_party: "3rd Party Delivery", self_delivery: "Self Delivery",
+};
+export const isDelivery = (f: Fulfilment) => f !== "takeaway";
+/** Payment tenders allowed by the Dual POS. */
+export const TENDERS = ["cash", "card", "bank", "bkash", "wallet", "qr", "cod", "credit"] as const;
+/** Wallet tender needs a customer and cannot exceed the wallet; COD only for delivery orders. */
+export function checkTenders(pays: Payment[], opts: { wallet: number; hasCustomer: boolean; delivery: boolean }) {
+  const sum = (m: Payment["method"]) => pays.filter((p) => p.method === m).reduce((a, p) => a + p.amount, 0);
+  if (sum("wallet") > 0 && !opts.hasCustomer) throw new Error("wallet-needs-customer");
+  if (sum("wallet") > opts.wallet + 1e-9) throw new Error("wallet-insufficient");
+  if (sum("cod") > 0 && !opts.delivery) throw new Error("cod-only-for-delivery");
+}
+/** Cashier manual loyalty: needs the permission, a reason, and stays within the daily cap. */
+export function manualLoyaltyAllowed(points: number, opts: { enabled: boolean; cap: number; usedToday: number; reason: string }) {
+  if (points <= 0) return true;
+  if (!opts.enabled) throw new Error("manual-loyalty-disabled");
+  if (!opts.reason.trim()) throw new Error("manual-loyalty-reason-required");
+  if (opts.usedToday + points > opts.cap) throw new Error("manual-loyalty-daily-cap");
+  return true;
+}
+/** Offline queue: syncing a UUID that was already synced replays the old result, never duplicates. */
+export function syncOnce(synced: string[], uuid: string) {
+  return synced.includes(uuid) ? { synced, duplicate: true } : { synced: [...synced, uuid], duplicate: false };
 }

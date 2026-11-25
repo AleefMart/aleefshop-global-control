@@ -1,25 +1,28 @@
 import { useCallback, useEffect, useState } from "react";
 import {
-  applyPicks, bundleStock, cartTotals, creditRemainder, stockOf, deliveryCharge, earnPoints, exchangeBalance, fefoAllocate, pointsToReverse, poStatus, redeem, returnableQty, returnLineValue, settle,
+  applyPicks, bundleStock, checkTenders, isDelivery, manualLoyaltyAllowed, syncOnce, type Fulfilment, cartTotals, creditRemainder, stockOf, deliveryCharge, earnPoints, exchangeBalance, fefoAllocate, pointsToReverse, poStatus, redeem, returnableQty, returnLineValue, settle,
   type Batch, type Bundle, type DeliveryStatus, type DeliveryTier, type CartLine, type Customer, type Movement, type OrderStatus, type Payment, type POLine, type POStatus, type Product, type Promo, type StaffRole,
 } from "./engine";
 
 export type Sale = { id: string; at: string; lines: { productId: string; qty: number; net: number; cost: number; picks: { batchId: string; qty: number }[] }[]; total: number; vat: number; discount: number; pays: Payment[]; customerId?: string | undefined; pointsUsed: number; pointsEarned: number; cashier: StaffRole; returned: boolean;
-  registerId?: string | undefined; sessionId?: string | undefined; orderType?: "takeaway" | "home_delivery"; shipping?: number; returnedQty?: Record<string, number>; voided?: boolean; editedFrom?: string; note?: string;
-  delivery?: { name: string; phone: string; address: string; area: string; distanceKm: number; status: DeliveryStatus; rider?: string | undefined } | undefined; exchangeOf?: string };
+  registerId?: string | undefined; sessionId?: string | undefined; orderType?: "takeaway" | "home_delivery"; shipping?: number; returnedQty?: Record<string, number>; voided?: boolean; editedFrom?: string; note?: string; fulfilment?: Fulfilment; manual?: boolean; stockPosted?: boolean; uuid?: string; synced?: boolean; manualPoints?: number;
+  delivery?: { name: string; phone: string; address: string; area: string; distanceKm: number; status: DeliveryStatus; rider?: string | undefined; mode?: Fulfilment } | undefined; exchangeOf?: string };
 export type PosRegister = { id: string; name: string; status: "active" | "inactive" };
 export type Session = { id: string; registerId: string; openedAt: string; closedAt?: string; opening: number; expected?: number; counted?: number; cashIn?: number; cashOut?: number; note?: string; variance?: number; status: "open" | "closed"; role: StaffRole };
 export type SaleReturn = { id: string; at: string; saleId?: string | undefined; items: { productId: string; qty: number; value: number }[]; value: number; exchangeSaleId?: string | undefined; balance: number; mode: "cash" | "wallet"; customerId?: string | undefined; pointsReversed: number; pointsRestored: number };
 export type Supplier = { id: string; name: string; phone: string; payable: number };
 export type PO = { id: string; supplierId: string; status: POStatus; lines: POLine[]; at: string };
 export type OnlineOrder = { id: string; customer: string; slot: string; total: number; status: OrderStatus; substitution?: string | undefined };
-export type Hold = { id: string; at: string; note: string; customerId?: string | undefined; cart: CartLine[] };
+export type Hold = { id: string; at: string; note: string; customerId?: string | undefined; cart: CartLine[]; type?: "hold" | "draft" | "quotation"; total?: number };
+export type ManualItem = { id: string; name: string; price: number; vatPct: number; category: string; sku: string; affectsStock: boolean; linkedProductId?: string | undefined };
 export type CashTx = { id: string; at: string; sessionId: string; type: "in" | "out"; amount: number; reason: string };
 export type Register = { registerId?: string; sessionId?: string; cashIn?: number; cashOut?: number; open: boolean; opening: number; cashSales: number; cashRefunds: number; history: { at: string; expected: number; counted: number; variance: number }[] };
 export type GroceryState = {
   products: Product[]; batches: Batch[]; moves: Movement[]; promos: Promo[]; customers: Customer[]; suppliers: Supplier[];
   pos: PO[]; sales: Sale[]; orders: OnlineOrder[]; register: Register; role: StaffRole; earnPct: number; nearDays: number; slots: { id: string; label: string; capacity: number }[];
   registers: PosRegister[]; sessions: Session[]; returns: SaleReturn[]; deliveryTiers: DeliveryTier[]; managerPin: string; bundles: Bundle[]; holds: Hold[]; cashTxs: CashTx[]; autoPrint: boolean;
+  manualItems: ManualItem[]; riders: { id: string; name: string; type: string }[]; offline: boolean; syncedUuids: string[];
+  manualLoyalty: { enabled: boolean; cap: number; log: { at: string; points: number; reason: string; saleId: string }[] };
 };
 
 const d = (offset: number) => new Date(Date.now() + offset * 86400000).toISOString().slice(0, 10);
@@ -38,6 +41,8 @@ export function seed(): GroceryState {
     P("soap-100", "Bath Soap 100g", "Household", "Lux", "pcs", 65, 50, 7.5, "8941100500073"),
     P("noodle-8", "Instant Noodles (8)", "Snacks", "Mr. Noodles", "pack", 160, 130, 5, "8941100500080"),
   ];
+  const meta: Record<string, [string, string, string]> = { Staples: ["Rice & Pulses", "ACI Ltd", "ACI Distribution"], Dairy: ["Milk & Eggs", "Aarong Dairy", "Pran Foods Ltd"], Beverages: ["Tea & Coffee", "Ispahani", "ACI Distribution"], Household: ["Personal care", "Unilever", "ACI Distribution"], Snacks: ["Noodles", "Nestlé", "Pran Foods Ltd"] };
+  products.forEach((p) => { const x = meta[p.category]; if (x) { p.sub = x[0]; p.company = x[1]; p.supplier = x[2]; } });
   products[0]!.tiers = [{ minQty: 10, price: 75 }, { minQty: 25, price: 73 }];
   products[6]!.packs = [{ name: "Carton (12)", factor: 12, barcode: "8941100500974" }];
   const batches: Batch[] = products.flatMap((p, i) => [
@@ -68,12 +73,14 @@ export function seed(): GroceryState {
     role: "owner", earnPct: 1, nearDays: 7,
     registers: [{ id: "reg1", name: "Counter 1", status: "active" }, { id: "reg2", name: "Counter 2 (Express)", status: "active" }],
     sessions: [], returns: [], managerPin: "1234", holds: [], cashTxs: [], autoPrint: false,
+    manualItems: [], offline: false, syncedUuids: [], manualLoyalty: { enabled: true, cap: 5000, log: [] },
+    riders: [{ id: "r1", name: "Sohel (store rider)", type: "Store" }, { id: "r2", name: "AleefMart Fleet", type: "AleefMart" }, { id: "r3", name: "Pathao Courier", type: "3rd party" }],
     bundles: [{ id: "bd1", code: "BND-BREAKFAST", barcode: "8941100509991", name: "Breakfast pack (milk + eggs + tea)", price: 470, active: true, items: [{ productId: "milk-1l", qty: 1 }, { productId: "egg-12", qty: 1 }, { productId: "tea-400", qty: 1 }] }],
     deliveryTiers: [{ from: 0, to: 3, charge: 40 }, { from: 3, to: 8, charge: 80 }, { from: 8, to: 15, charge: 150 }],
   };
 }
 
-const KEY = "aleefshop-grocery-store-v3";
+const KEY = "aleefshop-grocery-store-v4";
 let n = 0;
 export const uid = (p: string) => `${p}-${Date.now().toString(36)}${(n++).toString(36)}`;
 
@@ -82,14 +89,36 @@ export const BUNDLE = "bundle:";
 export function catalog(s: GroceryState): Product[] {
   return [...s.products, ...s.bundles.filter((b) => b.active).map((b): Product => ({
     id: BUNDLE + b.id, sku: b.code, barcode: b.barcode, name: `📦 ${b.name}`, category: "Bundles", brand: "", unit: "pack", price: b.price,
-    cost: b.items.reduce((a, i) => a + (s.products.find((p) => p.id === i.productId)?.cost ?? 0) * i.qty, 0), mrp: b.price, vatPct: 0, vatInclusive: false, reorder: 0, weighable: false, active: true }))];
+    cost: b.items.reduce((a, i) => a + (s.products.find((p) => p.id === i.productId)?.cost ?? 0) * i.qty, 0), mrp: b.price, vatPct: 0, vatInclusive: false, reorder: 0, weighable: false, active: true })),
+    ...s.manualItems.map((mi): Product => ({ id: MANUAL + mi.id, sku: mi.sku || mi.id, barcode: "", name: `✍ ${mi.name}`, category: mi.category || "Manual", brand: "", unit: "pcs", price: mi.price, cost: 0, mrp: mi.price, vatPct: mi.vatPct, vatInclusive: false, reorder: 0, weighable: false, active: true }))];
 }
+
+/** Later reconciliation of a no-stock manual line: separate adjustment, original invoice untouched. */
+export function reconcileManual(s: GroceryState, saleId: string, productId: string): GroceryState {
+  const sale = s.sales.find((x) => x.id === saleId);
+  if (!sale || sale.voided) throw new Error("sale-not-found");
+  if (sale.stockPosted !== false) throw new Error("already-posted");
+  const t = today(); let batches = s.batches; const moves: Movement[] = [];
+  sale.lines.filter((l) => l.productId.startsWith(MANUAL) && !l.picks.length).forEach((l) => {
+    const pk = fefoAllocate(batches, productId, l.qty, t); batches = applyPicks(batches, pk, -1);
+    pk.forEach((p) => moves.push({ id: uid("mv"), at: new Date().toISOString(), productId, batchId: p.batchId, qty: -p.qty, type: "adjustment", ref: `Manual sale reconciliation ${sale.id}` }));
+  });
+  return { ...s, batches, moves: [...moves, ...s.moves], sales: s.sales.map((x) => (x.id === saleId ? { ...x, stockPosted: true } : x)) };
+}
+
+export function syncSale(s: GroceryState, uuid: string): { state: GroceryState; duplicate: boolean } {
+  const r = syncOnce(s.syncedUuids, uuid);
+  return { duplicate: r.duplicate, state: { ...s, syncedUuids: r.synced, sales: s.sales.map((x) => (x.uuid === uuid ? { ...x, synced: true } : x)) } };
+}
+export const MANUAL = "manual:";
 export function sellable(s: GroceryState, id: string, t = today()) {
+  if (id.startsWith(MANUAL)) { const mi = s.manualItems.find((x) => MANUAL + x.id === id); return mi?.affectsStock && mi.linkedProductId ? stockOf(s.batches, mi.linkedProductId, t) : Number.POSITIVE_INFINITY; }
   if (!id.startsWith(BUNDLE)) return stockOf(s.batches, id, t);
   const b = s.bundles.find((x) => BUNDLE + x.id === id);
   return b ? bundleStock(b, (pid) => stockOf(s.batches, pid, t)) : 0;
 }
-function allocate(s: GroceryState, batches: Batch[], productId: string, qty: number, t: string) {
+function allocate(s: GroceryState, batches: Batch[], productId: string, qty: number, t: string): { batchId: string; qty: number; cost: number }[] {
+  if (productId.startsWith(MANUAL)) { const mi = s.manualItems.find((x) => MANUAL + x.id === productId); return mi?.affectsStock && mi.linkedProductId ? fefoAllocate(batches, mi.linkedProductId, qty, t) : []; }
   if (!productId.startsWith(BUNDLE)) return fefoAllocate(batches, productId, qty, t);
   const b = s.bundles.find((x) => BUNDLE + x.id === productId);
   if (!b) throw new Error("unknown-bundle");
@@ -99,13 +128,15 @@ function allocate(s: GroceryState, batches: Batch[], productId: string, qty: num
 }
 const batchProduct = (s: GroceryState, batchId: string, fallback: string) => s.batches.find((b) => b.id === batchId)?.productId ?? fallback;
 
-export function checkout(s: GroceryState, cart: CartLine[], opts: { cartDiscount: number; pays: Payment[]; customerId?: string | undefined; pointsRequested: number; creditSale?: boolean; note?: string; editedFrom?: string; delivery?: Omit<NonNullable<Sale["delivery"]>, "status"> | undefined }): { state: GroceryState; sale: Sale; change: number } {
+export function checkout(s: GroceryState, cart: CartLine[], opts: { cartDiscount: number; pays: Payment[]; customerId?: string | undefined; pointsRequested: number; creditSale?: boolean; note?: string; editedFrom?: string; fulfilment?: Fulfilment; manualPoints?: number; manualReason?: string; delivery?: Omit<NonNullable<Sale["delivery"]>, "status"> | undefined }): { state: GroceryState; sale: Sale; change: number } {
   if (!s.register.open) throw new Error("register-closed");
   const t = today();
   const totals = cartTotals(cart, catalog(s), s.promos, t, opts.cartDiscount);
   const customer = s.customers.find((c) => c.id === opts.customerId);
   const r = customer ? redeem(customer.points, opts.pointsRequested, totals.total) : { points: 0, value: 0 };
   const shipping = opts.delivery ? deliveryCharge(opts.delivery.distanceKm, s.deliveryTiers) : 0;
+  const fulfilment: Fulfilment = opts.fulfilment ?? (opts.delivery ? "store_delivery" : "takeaway");
+  if (isDelivery(fulfilment) && !opts.delivery) throw new Error("delivery-details-required");
   if (opts.delivery && (!opts.delivery.name || !opts.delivery.phone || !opts.delivery.address)) throw new Error("delivery-details-required");
   const due = Math.round((totals.total - r.value + shipping) * 100) / 100;
   let pays = opts.pays.filter((p) => p.amount > 0);
@@ -113,6 +144,13 @@ export function checkout(s: GroceryState, cart: CartLine[], opts: { cartDiscount
     if (!customer) throw new Error("credit-sale-needs-customer");
     const rest = creditRemainder(due, pays.reduce((a, p) => a + p.amount, 0));
     if (rest > 0) pays = [...pays, { method: "credit", amount: rest }];
+  }
+  checkTenders(pays, { wallet: customer?.wallet ?? 0, hasCustomer: !!customer, delivery: isDelivery(fulfilment) });
+  const mp = opts.manualPoints ?? 0;
+  if (mp > 0) {
+    if (!customer) throw new Error("manual-loyalty-needs-customer");
+    const used = s.manualLoyalty.log.filter((x) => x.at.slice(0, 10) === t).reduce((a, x) => a + x.points, 0);
+    manualLoyaltyAllowed(mp, { enabled: s.manualLoyalty.enabled, cap: s.manualLoyalty.cap, usedToday: used, reason: opts.manualReason ?? "" });
   }
   const st = settle(due, pays, customer);
   let batches = s.batches;
@@ -124,16 +162,21 @@ export function checkout(s: GroceryState, cart: CartLine[], opts: { cartDiscount
     picks.forEach((p) => moves.push({ id: uid("mv"), at: new Date().toISOString(), productId: batchProduct(s, p.batchId, l.productId), batchId: p.batchId, qty: -p.qty, type: "sale", ref: id }));
     return { productId: l.productId, qty: l.qty, net: l.net, cost: picks.reduce((x, p) => x + p.qty * p.cost, 0), picks };
   });
-  const earned = customer ? earnPoints(due - st.credit, s.earnPct) : 0;
+  const walletPaid = pays.filter((p) => p.method === "wallet").reduce((a, p) => a + p.amount, 0);
+  const codDue = pays.filter((p) => p.method === "cod").reduce((a, p) => a + p.amount, 0);
+  const earned = customer ? earnPoints(due - st.credit - codDue - walletPaid, s.earnPct) + mp : 0;
+  const manual = cart.some((l) => l.productId.startsWith(MANUAL));
+  const stockPosted = !lines.some((l) => l.productId.startsWith(MANUAL) && !l.picks.length);
   const cashIn = pays.filter((p) => p.method === "cash").reduce((x, p) => x + p.amount, 0) - st.change;
-  const sale: Sale = { id, at: new Date().toISOString(), lines, total: due, vat: totals.vat, discount: totals.discount, pays, note: opts.note ?? "", ...(opts.editedFrom ? { editedFrom: opts.editedFrom } : {}), customerId: customer?.id, pointsUsed: r.points, pointsEarned: earned, cashier: s.role, returned: false,
+  const sale: Sale = { id, at: new Date().toISOString(), lines, total: due, vat: totals.vat, discount: totals.discount, pays, note: opts.note ?? "", fulfilment, manual, stockPosted, manualPoints: mp, uuid: uid("UUID"), synced: !s.offline, ...(opts.editedFrom ? { editedFrom: opts.editedFrom } : {}), customerId: customer?.id, pointsUsed: r.points, pointsEarned: earned, cashier: s.role, returned: false,
     registerId: s.register.registerId, sessionId: s.register.sessionId, orderType: opts.delivery ? "home_delivery" : "takeaway", shipping, returnedQty: {},
-    delivery: opts.delivery ? { ...opts.delivery, status: "pending" } : undefined };
+    delivery: opts.delivery ? { ...opts.delivery, status: "pending", mode: fulfilment } : undefined };
   return {
     sale, change: st.change,
     state: {
       ...s, batches, moves: [...moves, ...s.moves], sales: [sale, ...s.sales],
-      customers: s.customers.map((c) => (c.id === customer?.id ? { ...c, points: c.points - r.points + earned, credit: c.credit + st.credit } : c)),
+      customers: s.customers.map((c) => (c.id === customer?.id ? { ...c, points: c.points - r.points + earned, credit: c.credit + st.credit, wallet: (c.wallet ?? 0) - walletPaid } : c)),
+      manualLoyalty: mp > 0 ? { ...s.manualLoyalty, log: [{ at: new Date().toISOString(), points: mp, reason: opts.manualReason ?? "", saleId: id }, ...s.manualLoyalty.log] } : s.manualLoyalty,
       register: { ...s.register, cashSales: s.register.cashSales + cashIn },
     },
   };
@@ -169,7 +212,7 @@ export function voidSale(s: GroceryState, saleId: string): GroceryState {
   const cashKept = Math.max(0, sum("cash") - Math.max(0, sale.pays.reduce((a, p) => a + p.amount, 0) - sale.total));
   return { ...s, batches, moves: [...moves, ...s.moves],
     sales: s.sales.map((x) => (x.id === saleId ? { ...x, voided: true } : x)),
-    customers: s.customers.map((x) => (x.id === sale.customerId ? { ...x, points: x.points + sale.pointsUsed - sale.pointsEarned, credit: Math.max(0, x.credit - sum("credit")) } : x)),
+    customers: s.customers.map((x) => (x.id === sale.customerId ? { ...x, points: x.points + sale.pointsUsed - sale.pointsEarned, credit: Math.max(0, x.credit - sum("credit")), wallet: (x.wallet ?? 0) + sum("wallet") } : x)),
     register: { ...s.register, cashSales: s.register.cashSales - cashKept } };
 }
 

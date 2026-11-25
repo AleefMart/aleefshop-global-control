@@ -128,3 +128,38 @@ describe("POS parity: tiers, bundles, cash in/out, void, credit sale", () => {
     expect(r.sale.lines[0]!.picks.length).toBeGreaterThanOrEqual(3);
   });
 });
+
+import { checkTenders, manualLoyaltyAllowed, syncOnce } from "@/lib/grocery/engine";
+import { reconcileManual, syncSale } from "@/lib/grocery/store";
+
+describe("Dual POS merge", () => {
+  it("wallet needs a customer and balance; COD only for delivery", () => {
+    expect(() => checkTenders([{ method: "wallet", amount: 10 }], { wallet: 0, hasCustomer: false, delivery: false })).toThrow("wallet-needs-customer");
+    expect(() => checkTenders([{ method: "wallet", amount: 10 }], { wallet: 5, hasCustomer: true, delivery: false })).toThrow("wallet-insufficient");
+    expect(() => checkTenders([{ method: "cod", amount: 10 }], { wallet: 0, hasCustomer: false, delivery: false })).toThrow("cod-only-for-delivery");
+  });
+  it("cashier manual loyalty needs permission, reason and daily cap", () => {
+    expect(() => manualLoyaltyAllowed(100, { enabled: false, cap: 5000, usedToday: 0, reason: "x" })).toThrow("disabled");
+    expect(() => manualLoyaltyAllowed(100, { enabled: true, cap: 5000, usedToday: 0, reason: " " })).toThrow("reason");
+    expect(() => manualLoyaltyAllowed(100, { enabled: true, cap: 5000, usedToday: 4950, reason: "vip" })).toThrow("cap");
+  });
+  it("offline sync is idempotent", () => {
+    const a = syncOnce([], "u1"); expect(a.duplicate).toBe(false);
+    expect(syncOnce(a.synced, "u1").duplicate).toBe(true);
+  });
+  it("manual no-stock line keeps stock, then reconciles as a separate movement", () => {
+    let s = openSession(seed(), "reg1", 0);
+    s = { ...s, offline: true, manualItems: [{ id: "m1", name: "Loose sugar", price: 120, vatPct: 0, category: "Manual", sku: "", affectsStock: false }] };
+    const r = checkout(s, [{ productId: "manual:m1", qty: 2, discount: 0 }], { cartDiscount: 0, pays: [{ method: "cash", amount: 240 }], pointsRequested: 0 });
+    expect(r.sale.stockPosted).toBe(false);
+    expect(r.sale.synced).toBe(false);
+    const before = r.state.batches.filter((b) => b.productId === "rice-mini").reduce((a, b) => a + b.qty, 0);
+    const after = reconcileManual(r.state, r.sale.id, "rice-mini");
+    expect(after.batches.filter((b) => b.productId === "rice-mini").reduce((a, b) => a + b.qty, 0)).toBe(before - 2);
+    expect(syncSale(after, r.sale.uuid!).state.sales[0]!.synced).toBe(true);
+  });
+  it("delivery fulfilment requires delivery details", () => {
+    const s = openSession(seed(), "reg1", 0);
+    expect(() => checkout(s, [{ productId: "soap-100", qty: 1, discount: 0 }], { cartDiscount: 0, pays: [{ method: "cash", amount: 100 }], pointsRequested: 0, fulfilment: "aleefmart_delivery" })).toThrow("delivery-details-required");
+  });
+});

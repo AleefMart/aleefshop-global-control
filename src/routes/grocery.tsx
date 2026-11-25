@@ -8,10 +8,10 @@ import { Input } from "@/components/ui/input";
 import { formatMoney } from "@/lib/admin/currency";
 import { isModuleOn, useAdmin } from "@/lib/admin/store";
 import {
-  canCancel, canCashOut, canDeleteRegister, canVoid, cartTotals, expectedCash, tierPrice, deliveryCharge, DISCOUNT_CAP, nextDelivery, returnableQty, sessionSummary, discountAllowed, expired, lowStock, nearExpiry, nextStatus, PERMISSIONS, slotAvailable, stockOf, stockValuation,
+  canCancel, FULFILMENT, FULFILMENT_LABEL, isDelivery, type Fulfilment, canCashOut, canDeleteRegister, canVoid, cartTotals, expectedCash, tierPrice, deliveryCharge, DISCOUNT_CAP, nextDelivery, returnableQty, sessionSummary, discountAllowed, expired, lowStock, nearExpiry, nextStatus, PERMISSIONS, slotAvailable, stockOf, stockValuation,
   type CartLine, type Payment, type Product, type StaffRole,
 } from "@/lib/grocery/engine";
-import { BUNDLE, cashMove, catalog, checkout, closeSession, openSession, sellable, voidSale, processReturn, receivePO, refund, today, uid, useGrocery, type GroceryState } from "@/lib/grocery/store";
+import { BUNDLE, MANUAL, reconcileManual, syncSale, cashMove, catalog, checkout, closeSession, openSession, sellable, voidSale, processReturn, receivePO, refund, today, uid, useGrocery, type GroceryState } from "@/lib/grocery/store";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/grocery")({
@@ -133,7 +133,14 @@ function Pos({ api }: { api: Api }) {
   const [counted, setCounted] = useState(0);
   const [receipt, setReceipt] = useState<string | null>(null);
   const [regId, setRegId] = useState(s.registers.find((r) => r.status === "active")?.id ?? "");
-  const [home, setHome] = useState(false);
+  const [ful, setFul] = useState<Fulfilment>("takeaway");
+  const home = isDelivery(ful);
+  const [mode, setMode] = useState<"catalog" | "manual">("catalog");
+  const [mf, setMf] = useState({ name: "", qty: 1, price: 0, vatPct: 0, category: "Manual", sku: "", affectsStock: false, linkedProductId: "" });
+  const [flt, setFlt] = useState({ category: "", sub: "", brand: "", company: "", supplier: "" });
+  const [rider, setRider] = useState("");
+  const [qr, setQr] = useState("");
+  const [mp, setMp] = useState({ points: 0, reason: "" });
   const [dl, setDl] = useState({ name: "", phone: "", address: "", area: "", distanceKm: 2 });
   const [qc, setQc] = useState({ name: "", phone: "" });
   const totals = useMemo(() => { try { return cartTotals(cart, cat, s.promos, t, cartDiscount); } catch { return null; } }, [cart, cat, s.promos, t, cartDiscount]);
@@ -162,10 +169,10 @@ function Pos({ api }: { api: Api }) {
     if (!discountAllowed(s.role, totals.subtotal, cartDiscount + cart.reduce((a, l) => a + l.discount, 0))) return void toast.error(`${s.role} may discount at most ${DISCOUNT_CAP[s.role]}%`);
     try {
       const base = editing ? voidSale(s, editing) : s;
-      const r = checkout(base, cart, { cartDiscount, pays, customerId: customerId || undefined, pointsRequested: points, delivery: home ? dl : undefined, creditSale, note, ...(editing ? { editedFrom: editing } : {}) });
+      const r = checkout(base, cart, { cartDiscount, pays, customerId: customerId || undefined, pointsRequested: points, delivery: home ? { ...dl, ...(rider ? { rider } : {}) } : undefined, fulfilment: ful, manualPoints: mp.points, manualReason: mp.reason, creditSale, note, ...(editing ? { editedFrom: editing } : {}) });
       setState(r.state); setEditing(null); setNote(""); setCreditSale(false);
       if (s.autoPrint) setTimeout(() => printReceipt(r.state, r.sale.id), 50); setCart([]); setPoints(0); setCartDiscount(0); setPays([{ method: "cash", amount: 0 }]);
-      setHome(false); setReceipt(`${r.sale.id}${r.sale.shipping ? ` · delivery ${m(r.sale.shipping)}` : ""} · paid ${m(r.sale.total)} · change ${m(r.change)}${r.sale.pointsEarned ? ` · +${r.sale.pointsEarned} pts` : ""}`);
+      setFul("takeaway"); setMp({ points: 0, reason: "" }); setReceipt(`${r.sale.id}${r.sale.shipping ? ` · delivery ${m(r.sale.shipping)}` : ""} · paid ${m(r.sale.total)} · change ${m(r.change)}${r.sale.pointsEarned ? ` · +${r.sale.pointsEarned} pts` : ""}`);
       toast.success("Sale completed");
     } catch (e) { err(e); }
   };
@@ -190,14 +197,43 @@ function Pos({ api }: { api: Api }) {
           <Input aria-label="Barcode or SKU" placeholder="Scan barcode / SKU / name (weighable: code*1.25)" value={code} onChange={(e) => setCode(e.target.value)} onKeyDown={(e) => e.key === "Enter" && scan()} />
           <Button onClick={scan}>Add</Button>
         </div>
+        <div className="flex flex-wrap items-center gap-1">
+          <Button size="sm" variant={mode === "catalog" ? "hero" : "outline"} onClick={() => setMode("catalog")}>Catalog / Stock POS</Button>
+          <Button size="sm" variant={mode === "manual" ? "hero" : "outline"} onClick={() => setMode("manual")}>Manual POS / Voucher</Button>
+          <label className="ms-auto flex items-center gap-1 text-xs"><input type="checkbox" checked={s.offline} onChange={(e) => setState({ ...s, offline: e.target.checked })} /> Offline mode (queue for sync)</label>
+        </div>
+        {mode === "manual" ? <div className="grid gap-2 rounded-md border p-3 text-sm sm:grid-cols-3">
+          <Input aria-label="Manual description" placeholder="Product / service description" className="sm:col-span-3" value={mf.name} onChange={(e) => setMf({ ...mf, name: e.target.value })} />
+          <label className="text-xs">Qty<Input aria-label="Manual qty" type="number" value={mf.qty} onChange={(e) => setMf({ ...mf, qty: +e.target.value })} /></label>
+          <label className="text-xs">Unit price<Input aria-label="Manual price" type="number" value={mf.price} onChange={(e) => setMf({ ...mf, price: +e.target.value })} /></label>
+          <label className="text-xs">VAT %<Input aria-label="Manual VAT" type="number" value={mf.vatPct} onChange={(e) => setMf({ ...mf, vatPct: +e.target.value })} /></label>
+          <Input aria-label="Manual category" placeholder="Category" value={mf.category} onChange={(e) => setMf({ ...mf, category: e.target.value })} />
+          <Input aria-label="Manual SKU" placeholder="Item/SKU (optional)" value={mf.sku} onChange={(e) => setMf({ ...mf, sku: e.target.value })} />
+          <select aria-label="Stock behaviour" className={sel} value={mf.affectsStock ? "yes" : "no"} onChange={(e) => setMf({ ...mf, affectsStock: e.target.value === "yes" })}><option value="no">Do not affect stock</option><option value="yes">Affect linked stock</option></select>
+          {mf.affectsStock && <select aria-label="Linked product" className={cn(sel, "sm:col-span-3")} value={mf.linkedProductId} onChange={(e) => setMf({ ...mf, linkedProductId: e.target.value })}><option value="">Link to product…</option>{s.products.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select>}
+          <Button className="sm:col-span-3" onClick={() => {
+            if (!mf.name.trim() || mf.qty <= 0 || mf.price < 0) return void toast.error("Description, qty > 0 and price required");
+            if (mf.affectsStock && !mf.linkedProductId) return void toast.error("Choose the linked product");
+            const id = uid("mi");
+            setState({ ...s, manualItems: [...s.manualItems, { id, name: mf.name.trim(), price: mf.price, vatPct: mf.vatPct, category: mf.category, sku: mf.sku, affectsStock: mf.affectsStock, linkedProductId: mf.linkedProductId || undefined }] });
+            setCart((c) => [...c, { productId: MANUAL + id, qty: mf.qty, discount: 0 }]); setMf({ ...mf, name: "", price: 0, sku: "" });
+          }}>+ Add manual line</Button>
+          <div className="text-xs text-muted-foreground sm:col-span-3">A no-stock manual sale stays in sales history; "Adjust to inventory" later makes a separate stock adjustment and never rewrites the invoice.</div>
+        </div> : <>
+        <div className="flex flex-wrap gap-1">
+          {(["category", "sub", "brand", "company", "supplier"] as const).map((k) => (
+            <select key={k} aria-label={`Filter ${k}`} className={sel} value={flt[k]} onChange={(e) => setFlt({ ...flt, [k]: e.target.value })}>
+              <option value="">All {k === "sub" ? "sub-categories" : k}</option>{[...new Set(cat.map((p) => (p as Record<string, unknown>)[k] as string | undefined).filter(Boolean))].map((v) => <option key={v}>{v}</option>)}
+            </select>))}
+        </div>
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-          {cat.filter((p) => p.active).map((p) => (
+          {cat.filter((p) => p.active && !p.id.startsWith(MANUAL) && (Object.keys(flt) as (keyof typeof flt)[]).every((k) => !flt[k] || (p as Record<string, unknown>)[k] === flt[k])).map((p) => (
             <button key={p.id} onClick={() => add(p, p.weighable ? 0.5 : 1)} className="rounded-md border bg-surface p-2 text-left text-xs hover:border-primary">
               <div className="font-medium">{p.name}</div><div className="text-muted-foreground">{m(p.price)}/{p.unit} · {sellable(s, p.id, t)}</div>
               {p.tiers?.length ? <div className="text-success">{p.tiers.map((x) => `${x.minQty}+ @ ${x.price}`).join(" · ")}</div> : null}
             </button>
           ))}
-        </div>
+        </div></>}
         <table className="w-full text-sm">
           <thead className="text-left text-xs text-muted-foreground"><tr><th>Item</th><th>Qty</th><th>Promo</th><th className="text-right">Net</th><th /></tr></thead>
           <tbody>
@@ -214,10 +250,11 @@ function Pos({ api }: { api: Api }) {
         </table>
         <div className="flex flex-wrap gap-2">
           <Input aria-label="Hold note" className="w-40" placeholder="Hold note" value={holdNote} onChange={(e) => setHoldNote(e.target.value)} />
-          <Button variant="soft" disabled={!cart.length} onClick={() => { setState({ ...s, holds: [{ id: uid("HOLD"), at: new Date().toISOString(), note: holdNote, customerId: customerId || undefined, cart }, ...s.holds] }); setCart([]); setHoldNote(""); toast.success("Sale held"); }}>Hold sale</Button>
+          {([["hold", "HLD", "Hold bill"], ["draft", "DRF", "Save draft"], ["quotation", "QTN", "Quotation"]] as const).map(([ty, pre, label]) => (
+            <Button key={ty} variant="soft" disabled={!cart.length} onClick={() => { setState({ ...s, holds: [{ id: uid(pre), type: ty, total: totals?.total ?? 0, at: new Date().toISOString(), note: holdNote, customerId: customerId || undefined, cart }, ...s.holds] }); setCart([]); setHoldNote(""); toast.success(`${label} saved`); }}>{label}</Button>))}
         </div>
         {s.holds.length > 0 && <div className="space-y-1 text-xs">{s.holds.map((h) => (
-          <div key={h.id} className="flex items-center gap-2 rounded border px-2 py-1"><span className="font-mono">{h.id}</span><span>{h.note || "—"}</span><span>{h.cart.length} items</span>
+          <div key={h.id} className="flex items-center gap-2 rounded border px-2 py-1"><span className="font-mono">{h.id}</span><span className="chip">{h.type ?? "hold"}</span><span>{h.note || "—"}</span>{h.total ? <span>{m(h.total)}</span> : null}<span>{h.cart.length} items</span>
             <Button size="sm" variant="outline" className="ms-auto" onClick={() => { setCart(h.cart); setCustomerId(h.customerId ?? ""); setState({ ...s, holds: s.holds.filter((x) => x.id !== h.id) }); }}>Resume</Button>
             <button className="text-destructive" aria-label={`Delete ${h.id}`} onClick={() => setState({ ...s, holds: s.holds.filter((x) => x.id !== h.id) })}>✕</button></div>))}</div>}
         {editing && <div className="rounded border border-warning/50 p-2 text-xs">Editing {editing}: completing will void the original and issue a new invoice. <button className="underline" onClick={() => { setEditing(null); setCart([]); }}>Cancel edit</button></div>}
@@ -233,7 +270,7 @@ function Pos({ api }: { api: Api }) {
       </div>
       <div className="panel space-y-3 p-4">
         <div className="flex items-center justify-between text-xs text-muted-foreground"><span>🖥 {regName} · session {s.register.sessionId}</span>
-          <span className="flex gap-1"><Button size="sm" variant={home ? "outline" : "hero"} onClick={() => setHome(false)}>Takeaway</Button><Button size="sm" variant={home ? "hero" : "outline"} onClick={() => setHome(true)}>Home delivery</Button></span></div>
+          <select aria-label="Fulfilment mode" className={sel} value={ful} onChange={(e) => setFul(e.target.value as Fulfilment)}>{FULFILMENT.map((f) => <option key={f} value={f}>{FULFILMENT_LABEL[f]}</option>)}</select></div>
         <select aria-label="Customer" className={cn(sel, "w-full")} value={customerId} onChange={(e) => { setCustomerId(e.target.value); setPoints(0); }}>
           <option value="">Walk-in customer</option>
           {s.customers.map((c) => <option key={c.id} value={c.id}>{c.name} · {c.points} pts · due {m(c.credit)}{c.wallet ? ` · wallet ${m(c.wallet)}` : ""}</option>)}
@@ -247,7 +284,13 @@ function Pos({ api }: { api: Api }) {
             const id = uid("c"); setState({ ...s, customers: [...s.customers, { id, name: qc.name, phone: qc.phone, points: 0, credit: 0, creditLimit: 2000, wallet: 0 }] }); setCustomerId(id); setQc({ name: "", phone: "" });
           }}>+ Add</Button>
         </div>
+        {customer && <div className="flex flex-wrap items-center gap-2 text-xs"><span>Wallet {m(customer.wallet ?? 0)} · {customer.points} pts · #{customer.id}</span>
+          <Button size="sm" variant="outline" disabled={!(customer.wallet ?? 0)} onClick={() => setPays([{ method: "wallet", amount: Math.min(customer.wallet ?? 0, due) }, { method: "cash", amount: Math.max(0, Math.ceil(due - Math.min(customer.wallet ?? 0, due))) }])}>Auto wallet redeem</Button></div>}
+        <div className="flex gap-1"><Input aria-label="Scan user QR" placeholder="Scan user QR / phone" value={qr} onChange={(e) => setQr(e.target.value)} />
+          <Button size="sm" variant="outline" onClick={() => { const c = s.customers.find((x) => x.phone === qr.trim() || x.id === qr.trim()); if (!c) return void toast.error("No customer for that QR"); setCustomerId(c.id); setQr(""); toast.success(`QR resolved: ${c.name}`); }}>Resolve QR</Button></div>
         {home && <div className="grid grid-cols-2 gap-2 rounded-md border p-2 text-sm">
+          <select aria-label="Delivery man" className={cn(sel, "col-span-2")} value={rider} onChange={(e) => setRider(e.target.value)}><option value="">Assign delivery man later</option>{s.riders.map((r) => <option key={r.id} value={r.name}>{r.name} · {r.type}</option>)}</select>
+          {customer && <Button size="sm" variant="outline" className="col-span-2" onClick={() => setDl({ ...dl, name: customer.name, phone: customer.phone })}>Use customer details</Button>}
           <Input aria-label="Delivery name" placeholder="Receiver name" value={dl.name} onChange={(e) => setDl({ ...dl, name: e.target.value })} />
           <Input aria-label="Delivery phone" placeholder="Phone" value={dl.phone} onChange={(e) => setDl({ ...dl, phone: e.target.value })} />
           <Input aria-label="Delivery address" placeholder="Address" className="col-span-2" value={dl.address} onChange={(e) => setDl({ ...dl, address: e.target.value })} />
@@ -270,7 +313,7 @@ function Pos({ api }: { api: Api }) {
         {pays.map((p, i) => (
           <div key={i} className="flex gap-2">
             <select aria-label="Payment method" className={sel} value={p.method} onChange={(e) => setPays((x) => x.map((y, j) => (j === i ? { ...y, method: e.target.value as Payment["method"] } : y)))}>
-              <option value="cash">Cash</option><option value="card">Card</option><option value="bkash">bKash</option><option value="credit">Customer credit</option>
+              <option value="cash">Cash</option><option value="card">Card</option><option value="bank">Bank</option><option value="bkash">Mobile wallet (bKash)</option><option value="wallet">Customer wallet</option><option value="qr">QR Pay</option><option value="cod">COD (delivery)</option><option value="credit">Due / Credit</option>
             </select>
             <Input aria-label="Payment amount" type="number" value={p.amount} onChange={(e) => setPays((x) => x.map((y, j) => (j === i ? { ...y, amount: +e.target.value } : y)))} />
           </div>
@@ -279,6 +322,9 @@ function Pos({ api }: { api: Api }) {
           <Button variant="outline" size="sm" onClick={() => setPays((x) => [...x, { method: "card", amount: 0 }])}>Split payment</Button>
           <Button variant="outline" size="sm" onClick={() => setPays([{ method: "cash", amount: Math.ceil(due) }])}>Exact cash</Button>
         </div>
+        {customer && s.manualLoyalty.enabled && (s.role === "owner" || s.role === "manager") && <div className="flex gap-1 text-xs">
+          <Input aria-label="Manual loyalty points" type="number" className="w-28" placeholder="Bonus pts" value={mp.points} onChange={(e) => setMp({ ...mp, points: +e.target.value })} />
+          <Input aria-label="Manual loyalty reason" placeholder={`Reason (daily cap ${s.manualLoyalty.cap} pts)`} value={mp.reason} onChange={(e) => setMp({ ...mp, reason: e.target.value })} /></div>}
         <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={creditSale} onChange={(e) => setCreditSale(e.target.checked)} /> Credit sale — unpaid amount goes to customer due</label>
         <Input aria-label="Sale note" placeholder="Invoice note" value={note} onChange={(e) => setNote(e.target.value)} />
         <label className="flex items-center gap-2 text-xs text-muted-foreground"><input type="checkbox" checked={s.autoPrint} onChange={(e) => setState({ ...s, autoPrint: e.target.checked })} /> Auto-print 80mm receipt</label>
@@ -569,7 +615,8 @@ function PosDeliveries({ api }: { api: Api }) {
         <div key={x.id} className="flex flex-wrap items-center gap-2 border-t py-2">
           <span className="font-mono">{x.id}</span><StatusPill status={d.status} /><span>{d.name} · {d.phone}</span><span className="text-xs">{d.address}, {d.area} · {d.distanceKm} km</span><span>{m(x.total)} (delivery {m(x.shipping ?? 0)})</span>
           <span className="ms-auto flex gap-1">
-            {d.status === "pending" && <Input aria-label={`Rider for ${x.id}`} placeholder="Rider name" className="h-8 w-32" value={d.rider ?? ""} onChange={(e) => upd(x.id, { rider: e.target.value })} />}
+            {d.mode && <span className="chip">{FULFILMENT_LABEL[d.mode]}</span>}
+            {d.status !== "delivered" && <select aria-label={`Rider for ${x.id}`} className={cn(sel, "h-8")} value={d.rider ?? ""} onChange={(e) => upd(x.id, { rider: e.target.value })}><option value="">{d.rider ? "Replace rider…" : "Assign rider…"}</option>{s.riders.map((r) => <option key={r.id} value={r.name}>{r.name}</option>)}</select>}
             {nx && <Button size="sm" onClick={() => { if (nx === "assigned" && !d.rider) return void toast.error("Enter a rider first"); upd(x.id, { status: nx }); }}>→ {nx.replace(/_/g, " ")}</Button>}
           </span>
         </div>); })}
@@ -641,6 +688,13 @@ function Reports({ api }: { api: Api }) {
   );
 }
 
+function ReconcileBtn({ api, saleId }: { api: Api; saleId: string }) {
+  const { state: s, setState } = api;
+  const [pid, setPid] = useState(s.products[0]?.id ?? "");
+  return (<span className="flex gap-1"><select aria-label="Reconcile product" className={cn(sel, "h-8")} value={pid} onChange={(e) => setPid(e.target.value)}>{s.products.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select>
+    <Button size="sm" variant="outline" onClick={() => { try { setState(reconcileManual(s, saleId, pid)); toast.success("Adjusted to inventory (separate stock movement)"); } catch (e) { err(e); } }}>Adjust to inventory</Button></span>);
+}
+
 function SalesList({ api }: { api: Api }) {
   const { state: s, setState } = api;
   return (
@@ -650,6 +704,8 @@ function SalesList({ api }: { api: Api }) {
       {s.sales.map((x) => (
         <div key={x.id} className="flex flex-wrap items-center gap-3 border-t py-1.5">
           <span className="font-mono">{x.id}</span><span>{x.at.slice(0, 16).replace("T", " ")}</span><span>{m(x.total)}</span><span>{x.pays.map((p) => p.method).join("+")}</span>
+          {x.stockPosted === false && !x.voided && <ReconcileBtn api={api} saleId={x.id} />}
+          {x.synced === false && <Button size="sm" variant="outline" onClick={() => { const r = syncSale(s, x.uuid!); setState(r.state); toast[r.duplicate ? "info" : "success"](r.duplicate ? "Already synced — replayed, no duplicate" : "Synced to server"); }}>Sync</Button>}
           {x.voided ? <span className="chip text-destructive">void</span> : x.returned ? <span className="chip text-destructive">returned</span> : Object.keys(x.returnedQty ?? {}).length ? <span className="chip ms-auto">partly returned — use Returns tab</span> : <Button size="sm" variant="outline" className="ms-auto" onClick={() => { try { setState(refund(s, x.id)); toast.success("Refunded; stock restored to its batches"); } catch (e) { err(e); } }}>Return / refund</Button>}
         </div>
       ))}
