@@ -44,16 +44,18 @@ export function AppShell({ children }: { children: ReactNode }) {
               <span className="text-muted-foreground">/</span>
               <span className="truncate font-medium capitalize">{crumb}</span>
             </div>
-            <button
+            <Button
+              variant="outline"
+              aria-label={a.t("search")}
               onClick={() => setSearchOpen(true)}
-              className="ms-auto flex h-9 w-full max-w-sm items-center gap-2 rounded-md border bg-surface px-3 text-sm text-muted-foreground hover:border-primary/40"
+              className="ms-auto flex h-9 min-w-0 max-w-sm flex-1 items-center justify-start gap-2 rounded-md border bg-surface px-3 text-sm text-muted-foreground hover:border-primary/40"
             >
               <Search className="size-4" />
               <span className="truncate">{a.t("search")}</span>
               <kbd className="ms-auto hidden items-center gap-0.5 rounded border px-1.5 font-mono text-[0.65rem] sm:flex">
                 <CommandIcon className="size-3" />K
               </kbd>
-            </button>
+            </Button>
             <Select value={a.lang} onValueChange={(v) => a.update((d) => ({ ...d, lang: v as Lang }))}>
               <SelectTrigger className="h-9 w-auto gap-1.5 bg-surface text-xs" aria-label="Language">
                 <Languages className="size-4 text-muted-foreground" />

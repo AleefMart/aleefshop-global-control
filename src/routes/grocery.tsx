@@ -17,9 +17,9 @@ import { cn } from "@/lib/utils";
 export const Route = createFileRoute("/grocery")({
   head: () => ({
     meta: [
-      { title: "Grocery ERP store panel — AleefShop Orbit" },
+      { title: "Dual POS & Grocery ERP — AleefShop Orbit" },
       { name: "description", content: "Supermarket POS, FEFO inventory, purchases, loyalty, promotions, online orders and reports." },
-      { property: "og:title", content: "Grocery ERP store panel — AleefShop Orbit" },
+      { property: "og:title", content: "Dual POS & Grocery ERP — AleefShop Orbit" },
       { property: "og:description", content: "Supermarket POS, FEFO inventory, purchases, loyalty, promotions, online orders and reports." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
@@ -200,7 +200,7 @@ function Pos({ api }: { api: Api }) {
         <div className="flex flex-wrap items-center gap-1">
           <Button size="sm" variant={mode === "catalog" ? "hero" : "outline"} onClick={() => setMode("catalog")}>Catalog / Stock POS</Button>
           <Button size="sm" variant={mode === "manual" ? "hero" : "outline"} onClick={() => setMode("manual")}>Manual POS / Voucher</Button>
-          <label className="ms-auto flex items-center gap-1 text-xs"><input type="checkbox" checked={s.offline} onChange={(e) => setState({ ...s, offline: e.target.checked })} /> Offline mode (queue for sync)</label>
+          <label className="ms-auto flex items-center gap-1 text-xs"><input type="checkbox" checked={s.offline} onChange={(e) => setState({ ...s, offline: e.target.checked })} /> Offline queue (demo)</label>
         </div>
         {mode === "manual" ? <div className="grid gap-2 rounded-md border p-3 text-sm sm:grid-cols-3">
           <Input aria-label="Manual description" placeholder="Product / service description" className="sm:col-span-3" value={mf.name} onChange={(e) => setMf({ ...mf, name: e.target.value })} />
@@ -254,7 +254,7 @@ function Pos({ api }: { api: Api }) {
             <Button key={ty} variant="soft" disabled={!cart.length} onClick={() => { setState({ ...s, holds: [{ id: uid(pre), type: ty, total: totals?.total ?? 0, at: new Date().toISOString(), note: holdNote, customerId: customerId || undefined, cart }, ...s.holds] }); setCart([]); setHoldNote(""); toast.success(`${label} saved`); }}>{label}</Button>))}
         </div>
         {s.holds.length > 0 && <div className="space-y-1 text-xs">{s.holds.map((h) => (
-          <div key={h.id} className="flex items-center gap-2 rounded border px-2 py-1"><span className="font-mono">{h.id}</span><span className="chip">{h.type ?? "hold"}</span><span>{h.note || "—"}</span>{h.total ? <span>{m(h.total)}</span> : null}<span>{h.cart.length} items</span>
+          <div key={h.id} className="flex flex-wrap items-center gap-2 rounded border px-2 py-1"><span className="font-mono">{h.id}</span><span className="chip">{h.type ?? "hold"}</span><span>{h.note || "—"}</span>{h.total ? <span>{m(h.total)}</span> : null}<span>{h.cart.length} items</span>
             <Button size="sm" variant="outline" className="ms-auto" onClick={() => { setCart(h.cart); setCustomerId(h.customerId ?? ""); setState({ ...s, holds: s.holds.filter((x) => x.id !== h.id) }); }}>Resume</Button>
             <button className="text-destructive" aria-label={`Delete ${h.id}`} onClick={() => setState({ ...s, holds: s.holds.filter((x) => x.id !== h.id) })}>✕</button></div>))}</div>}
         {editing && <div className="rounded border border-warning/50 p-2 text-xs">Editing {editing}: completing will void the original and issue a new invoice. <button className="underline" onClick={() => { setEditing(null); setCart([]); }}>Cancel edit</button></div>}
@@ -269,7 +269,7 @@ function Pos({ api }: { api: Api }) {
         </div>
       </div>
       <div className="panel space-y-3 p-4">
-        <div className="flex items-center justify-between text-xs text-muted-foreground"><span>🖥 {regName} · session {s.register.sessionId}</span>
+        <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground"><span>🖥 {regName} · session {s.register.sessionId}</span>
           <select aria-label="Fulfilment mode" className={sel} value={ful} onChange={(e) => setFul(e.target.value as Fulfilment)}>{FULFILMENT.map((f) => <option key={f} value={f}>{FULFILMENT_LABEL[f]}</option>)}</select></div>
         <select aria-label="Customer" className={cn(sel, "w-full")} value={customerId} onChange={(e) => { setCustomerId(e.target.value); setPoints(0); }}>
           <option value="">Walk-in customer</option>
@@ -457,7 +457,8 @@ function Inventory({ api }: { api: Api }) {
     setQty(0); toast.success("Stock adjusted");
   };
   const writeOff = (id: string) => {
-    const b = s.batches.find((x) => x.id === id)!;
+    const b = s.batches.find((x) => x.id === id);
+    if (!b) return;
     setState({ ...s, batches: s.batches.map((x) => (x.id === id ? { ...x, qty: 0 } : x)), moves: [{ id: uid("mv"), at: new Date().toISOString(), productId: b.productId, batchId: id, qty: -b.qty, type: "damage", ref: "expiry write-off" }, ...s.moves] });
   };
   return (
@@ -501,7 +502,8 @@ function Purchases({ api }: { api: Api }) {
   const [newSup, setNewSup] = useState(""); const [expiry, setExpiry] = useState(new Date(Date.now() + 180 * 864e5).toISOString().slice(0, 10));
   const [payAmt, setPayAmt] = useState(0);
   const create = () => {
-    const p = s.products.find((x) => x.id === pid)!;
+    const p = s.products.find((x) => x.id === pid);
+    if (!p) return;
     setState({ ...s, pos: [{ id: uid("PO"), supplierId: sup, status: "draft", at: new Date().toISOString(), lines: [{ productId: pid, qty, received: 0, cost: p.cost }] }, ...s.pos] });
   };
   const setStatus = (id: string, status: "ordered" | "cancelled") => setState({ ...s, pos: s.pos.map((p) => (p.id === id ? { ...p, status } : p)) });
@@ -611,7 +613,7 @@ function PosDeliveries({ api }: { api: Api }) {
     <div className="panel p-4 text-sm">
       <SectionTitle>POS home deliveries</SectionTitle>
       {list.length === 0 && <div className="text-muted-foreground">No POS home-delivery sales yet.</div>}
-      {list.map((x) => { const d = x.delivery!; const nx = nextDelivery(d.status); return (
+      {list.map((x) => { const d = x.delivery; if (!d) return null; const nx = nextDelivery(d.status); return (
         <div key={x.id} className="flex flex-wrap items-center gap-2 border-t py-2">
           <span className="font-mono">{x.id}</span><StatusPill status={d.status} /><span>{d.name} · {d.phone}</span><span className="text-xs">{d.address}, {d.area} · {d.distanceKm} km</span><span>{m(x.total)} (delivery {m(x.shipping ?? 0)})</span>
           <span className="ms-auto flex gap-1">
@@ -634,7 +636,7 @@ function Orders({ api }: { api: Api }) {
       <div className="panel flex flex-wrap gap-2 p-4">
         <Input className="w-56" placeholder="Customer & area" value={cust} onChange={(e) => setCust(e.target.value)} />
         <select className={sel} value={slot} onChange={(e) => setSlot(e.target.value)}>{s.slots.map((x) => <option key={x.id} value={x.id}>{x.label} ({booked(x.id)}/{x.capacity})</option>)}</select>
-        <Button variant="hero" onClick={() => { const sl = s.slots.find((x) => x.id === slot)!; if (!cust) return void toast.error("Customer required"); if (!slotAvailable(sl.capacity, booked(slot))) return void toast.error("Delivery slot is full"); setState({ ...s, orders: [{ id: uid("ON"), customer: cust, slot, total: 500, status: "pending" }, ...s.orders] }); setCust(""); }}>Book marketplace order</Button>
+        <Button variant="hero" onClick={() => { const sl = s.slots.find((x) => x.id === slot); if (!sl) return; if (!cust) return void toast.error("Customer required"); if (!slotAvailable(sl.capacity, booked(slot))) return void toast.error("Delivery slot is full"); setState({ ...s, orders: [{ id: uid("ON"), customer: cust, slot, total: 500, status: "pending" }, ...s.orders] }); setCust(""); }}>Book marketplace order</Button>
       </div>
       <div className="panel p-4 text-sm">
         {s.orders.map((o) => {
@@ -704,8 +706,9 @@ function SalesList({ api }: { api: Api }) {
       {s.sales.map((x) => (
         <div key={x.id} className="flex flex-wrap items-center gap-3 border-t py-1.5">
           <span className="font-mono">{x.id}</span><span>{x.at.slice(0, 16).replace("T", " ")}</span><span>{m(x.total)}</span><span>{x.pays.map((p) => p.method).join("+")}</span>
-          {x.stockPosted === false && !x.voided && <ReconcileBtn api={api} saleId={x.id} />}
-          {x.synced === false && <Button size="sm" variant="outline" onClick={() => { const r = syncSale(s, x.uuid!); setState(r.state); toast[r.duplicate ? "info" : "success"](r.duplicate ? "Already synced — replayed, no duplicate" : "Synced to server"); }}>Sync</Button>}
+          {x.stockPosted === false && !x.voided && !x.returned && !Object.keys(x.returnedQty ?? {}).length && !s.moves.some((m) => m.ref === `Manual sale reconciliation ${x.id}`) && <ReconcileBtn api={api} saleId={x.id} />}
+          {s.moves.some((m) => m.ref === `Manual sale reconciliation ${x.id}`) && <span className="chip">Stock reconciled</span>}
+          {x.synced === false && x.uuid && <Button size="sm" variant="outline" onClick={() => { if (!x.uuid) return; const r = syncSale(s, x.uuid); setState(r.state); toast[r.duplicate ? "info" : "success"](r.duplicate ? "Demo replay — no duplicate" : "Demo sync recorded locally; no server connected"); }}>Demo sync</Button>}
           {x.voided ? <span className="chip text-destructive">void</span> : x.returned ? <span className="chip text-destructive">returned</span> : Object.keys(x.returnedQty ?? {}).length ? <span className="chip ms-auto">partly returned — use Returns tab</span> : <Button size="sm" variant="outline" className="ms-auto" onClick={() => { try { setState(refund(s, x.id)); toast.success("Refunded; stock restored to its batches"); } catch (e) { err(e); } }}>Return / refund</Button>}
         </div>
       ))}
@@ -716,10 +719,11 @@ function SalesList({ api }: { api: Api }) {
 function printReceipt(s: GroceryState, saleId: string) {
   const x = s.sales.find((y) => y.id === saleId);
   if (!x) return;
-  const name = (id: string) => s.products.find((p) => p.id === id)?.name ?? id;
+  const name = (id: string) => x.lines.find((l) => l.productId === id)?.name ?? catalog(s).find((p) => p.id === id)?.name ?? id;
+  const escape = (value: string) => value.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c] ?? c);
   const w = window.open("", "_blank", "width=380,height=600");
   if (!w) return void toast.error("Allow pop-ups to print");
-  const rows = x.lines.map((l) => `<tr><td>${name(l.productId)} ×${l.qty}</td><td style="text-align:right">${l.net.toFixed(2)}</td></tr>`).join("");
+  const rows = x.lines.map((l) => `<tr><td>${escape(name(l.productId))} ×${l.qty}</td><td style="text-align:right">${l.net.toFixed(2)}</td></tr>`).join("");
   w.document.write(`<pre style="font:12px monospace">Sylhet Fresh Mart\n${x.id}\n${x.at.slice(0, 16).replace("T", " ")}</pre><table style="width:100%;font:12px monospace">${rows}<tr><td>VAT</td><td style="text-align:right">${x.vat.toFixed(2)}</td></tr>${x.shipping ? `<tr><td>Delivery</td><td style="text-align:right">${x.shipping.toFixed(2)}</td></tr>` : ""}<tr><td><b>Total BDT</b></td><td style="text-align:right"><b>${x.total.toFixed(2)}</b></td></tr></table><pre style="font:12px monospace">${x.pays.map((p) => `${p.method} ${p.amount.toFixed(2)}`).join("\n")}${x.pointsEarned ? `\n+${x.pointsEarned} points` : ""}\nThank you!</pre>`);
   w.document.close(); w.print();
 }
@@ -732,7 +736,7 @@ function Returns({ api }: { api: Api }) {
   const [mode, setMode] = useState<"cash" | "wallet">("cash");
   const [direct, setDirect] = useState(false); const [cust, setCust] = useState(""); const [pin, setPin] = useState("");
   const sale = s.sales.find((x) => x.id === saleId);
-  const name = (id: string) => s.products.find((p) => p.id === id)?.name ?? id;
+  const name = (id: string) => sale?.lines.find((l) => l.productId === id)?.name ?? catalog(s).find((p) => p.id === id)?.name ?? id;
   const hits = q ? s.sales.filter((x) => !x.exchangeOf && !x.voided && x.id.toLowerCase().includes(q.toLowerCase())).slice(0, 6) : [];
   const items = Object.entries(qty).filter(([, v]) => v > 0).map(([productId, v]) => ({ productId, qty: v }));
   const submit = () => {

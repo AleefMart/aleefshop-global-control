@@ -7,3 +7,7 @@
 - [x] Grocery ERP store panel (front demo): POS/register, products, FEFO inventory, purchases/GRN, customers/loyalty, promotions, online orders, reports
 - [ ] Sprint 2 Laravel Grocery ERP code (models/migrations/API/Blade/tests) — next step
 - [ ] Remaining 19 ERP modules, one by one after Grocery
+
+- [x] Uploaded V6.2 Dual POS merge: Catalog/Manual, filters, document drafts/quotations, fulfilment choices and demo tenders
+- [ ] Full reference workspace parity: warehouses/transfers, finance/accounts, staff, separate settings, device sync and online-order-to-POS flow
+- [ ] Production signed QR/payment verification and server offline replay — waits for Laravel integration

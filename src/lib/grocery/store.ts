@@ -4,7 +4,7 @@ import {
   type Batch, type Bundle, type DeliveryStatus, type DeliveryTier, type CartLine, type Customer, type Movement, type OrderStatus, type Payment, type POLine, type POStatus, type Product, type Promo, type StaffRole,
 } from "./engine";
 
-export type Sale = { id: string; at: string; lines: { productId: string; qty: number; net: number; cost: number; picks: { batchId: string; qty: number }[] }[]; total: number; vat: number; discount: number; pays: Payment[]; customerId?: string | undefined; pointsUsed: number; pointsEarned: number; cashier: StaffRole; returned: boolean;
+export type Sale = { id: string; at: string; lines: { productId: string; name?: string; qty: number; net: number; cost: number; picks: { batchId: string; qty: number }[] }[]; total: number; vat: number; discount: number; pays: Payment[]; customerId?: string | undefined; pointsUsed: number; pointsEarned: number; cashier: StaffRole; returned: boolean;
   registerId?: string | undefined; sessionId?: string | undefined; orderType?: "takeaway" | "home_delivery"; shipping?: number; returnedQty?: Record<string, number>; voided?: boolean; editedFrom?: string; note?: string; fulfilment?: Fulfilment; manual?: boolean; stockPosted?: boolean; uuid?: string; synced?: boolean; manualPoints?: number;
   delivery?: { name: string; phone: string; address: string; area: string; distanceKm: number; status: DeliveryStatus; rider?: string | undefined; mode?: Fulfilment } | undefined; exchangeOf?: string };
 export type PosRegister = { id: string; name: string; status: "active" | "inactive" };
@@ -43,8 +43,10 @@ export function seed(): GroceryState {
   ];
   const meta: Record<string, [string, string, string]> = { Staples: ["Rice & Pulses", "ACI Ltd", "ACI Distribution"], Dairy: ["Milk & Eggs", "Aarong Dairy", "Pran Foods Ltd"], Beverages: ["Tea & Coffee", "Ispahani", "ACI Distribution"], Household: ["Personal care", "Unilever", "ACI Distribution"], Snacks: ["Noodles", "Nestlé", "Pran Foods Ltd"] };
   products.forEach((p) => { const x = meta[p.category]; if (x) { p.sub = x[0]; p.company = x[1]; p.supplier = x[2]; } });
-  products[0]!.tiers = [{ minQty: 10, price: 75 }, { minQty: 25, price: 73 }];
-  products[6]!.packs = [{ name: "Carton (12)", factor: 12, barcode: "8941100500974" }];
+  const rice = products.find((p) => p.id === "rice-mini");
+  const soap = products.find((p) => p.id === "soap-100");
+  if (rice) rice.tiers = [{ minQty: 10, price: 75 }, { minQty: 25, price: 73 }];
+  if (soap) soap.packs = [{ name: "Carton (12)", factor: 12, barcode: "8941100500974" }];
   const batches: Batch[] = products.flatMap((p, i) => [
     { id: `${p.id}-A`, productId: p.id, qty: 20 + i * 3, cost: p.cost, expiry: d(p.category === "Dairy" ? 5 : 120), received: d(-10) },
     { id: `${p.id}-B`, productId: p.id, qty: i % 3 === 0 ? 4 : 15, cost: p.cost, expiry: d(p.category === "Dairy" ? -1 : 300), received: d(-3) },
@@ -97,16 +99,19 @@ export function catalog(s: GroceryState): Product[] {
 export function reconcileManual(s: GroceryState, saleId: string, productId: string): GroceryState {
   const sale = s.sales.find((x) => x.id === saleId);
   if (!sale || sale.voided) throw new Error("sale-not-found");
-  if (sale.stockPosted !== false) throw new Error("already-posted");
+  if (sale.stockPosted !== false || s.moves.some((m) => m.ref === `Manual sale reconciliation ${sale.id}`)) throw new Error("already-posted");
+  if (sale.returned || Object.keys(sale.returnedQty ?? {}).length) throw new Error("cannot-reconcile-returned-sale");
+  if (!s.products.some((p) => p.id === productId && p.active)) throw new Error("unknown-product");
   const t = today(); let batches = s.batches; const moves: Movement[] = [];
   sale.lines.filter((l) => l.productId.startsWith(MANUAL) && !l.picks.length).forEach((l) => {
     const pk = fefoAllocate(batches, productId, l.qty, t); batches = applyPicks(batches, pk, -1);
     pk.forEach((p) => moves.push({ id: uid("mv"), at: new Date().toISOString(), productId, batchId: p.batchId, qty: -p.qty, type: "adjustment", ref: `Manual sale reconciliation ${sale.id}` }));
   });
-  return { ...s, batches, moves: [...moves, ...s.moves], sales: s.sales.map((x) => (x.id === saleId ? { ...x, stockPosted: true } : x)) };
+  return { ...s, batches, moves: [...moves, ...s.moves] };
 }
 
 export function syncSale(s: GroceryState, uuid: string): { state: GroceryState; duplicate: boolean } {
+  if (!s.sales.some((sale) => sale.uuid === uuid)) throw new Error("sale-not-found");
   const r = syncOnce(s.syncedUuids, uuid);
   return { duplicate: r.duplicate, state: { ...s, syncedUuids: r.synced, sales: s.sales.map((x) => (x.uuid === uuid ? { ...x, synced: true } : x)) } };
 }
@@ -160,7 +165,7 @@ export function checkout(s: GroceryState, cart: CartLine[], opts: { cartDiscount
     const picks = allocate(s, batches, l.productId, l.qty, t);
     batches = applyPicks(batches, picks, -1);
     picks.forEach((p) => moves.push({ id: uid("mv"), at: new Date().toISOString(), productId: batchProduct(s, p.batchId, l.productId), batchId: p.batchId, qty: -p.qty, type: "sale", ref: id }));
-    return { productId: l.productId, qty: l.qty, net: l.net, cost: picks.reduce((x, p) => x + p.qty * p.cost, 0), picks };
+    return { productId: l.productId, name: l.name, qty: l.qty, net: l.net, cost: picks.reduce((x, p) => x + p.qty * p.cost, 0), picks };
   });
   const walletPaid = pays.filter((p) => p.method === "wallet").reduce((a, p) => a + p.amount, 0);
   const codDue = pays.filter((p) => p.method === "cod").reduce((a, p) => a + p.amount, 0);
@@ -293,7 +298,7 @@ export function processReturn(s: GroceryState, inp: ReturnInput): { state: Groce
       const picks = allocate(s, batches, l.productId, l.qty, t);
       batches = applyPicks(batches, picks, -1);
       picks.forEach((pk) => moves.push({ id: uid("mv"), at: now, productId: l.productId, batchId: pk.batchId, qty: -pk.qty, type: "sale", ref: exId }));
-      return { productId: l.productId, qty: l.qty, net: l.net, cost: picks.reduce((x, pk) => x + pk.qty * pk.cost, 0), picks };
+      return { productId: l.productId, name: l.name, qty: l.qty, net: l.net, cost: picks.reduce((x, pk) => x + pk.qty * pk.cost, 0), picks };
     });
     exSale = { id: exId, at: now, lines, total: ex.total, vat: ex.vat, discount: ex.discount, pays: [], customerId, pointsUsed: 0, pointsEarned: 0, cashier: s.role, returned: false, registerId: s.register.registerId, sessionId: s.register.sessionId, orderType: "takeaway", shipping: 0, returnedQty: {}, exchangeOf: id };
   }
@@ -352,7 +357,10 @@ export function useGrocery() {
   const [state, setState] = useState<GroceryState>(seed);
   const [ready, setReady] = useState(false);
   useEffect(() => {
-    try { const raw = localStorage.getItem(KEY); if (raw) setState({ ...seed(), ...JSON.parse(raw) }); } catch { /* demo */ }
+    try {
+      const raw = [KEY, "aleefshop-grocery-store-v3", "aleefshop-grocery-store-v2", "aleefshop-grocery-store-v1"].map((k) => localStorage.getItem(k)).find(Boolean);
+      if (raw) setState({ ...seed(), ...JSON.parse(raw) });
+    } catch { /* demo */ }
     setReady(true);
   }, []);
   useEffect(() => { if (ready) localStorage.setItem(KEY, JSON.stringify(state)); }, [state, ready]);

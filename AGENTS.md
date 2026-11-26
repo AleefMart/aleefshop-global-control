@@ -39,3 +39,6 @@ use the editor.
 - Store access = Master switch ∧ country module ∧ plan group ∧ store toggle, computed only by `featureAccess()` in `src/lib/admin/plans.ts` — stores can never grant themselves what Master or the plan withholds.
 - Laravel sprint code lives in `laravel/<sprint>/` as drop-in files for the AleefMart repo (tables prefixed `core_`), tested in a throwaway Laravel app under /tmp; it is not part of the Vite build.
 - Store-panel ERP rules live as pure functions in `src/lib/<module>/engine.ts` (tested in `src/test/<module>-engine.test.ts`); store-panel demo state is per-module localStorage in `src/lib/<module>/store.ts`, separate from AdminProvider, because it belongs to one store, not Master Admin.
+
+- Grocery manual-sale reconciliation appends referenced stock movements without rewriting paid invoices; deduplicate by invoice reference to preserve audit history.
+- Grocery sync and QR/tender selection are browser demonstrations until Laravel verifies payment intents and queue replay; never label local replay as a server acknowledgement.
