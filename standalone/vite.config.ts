@@ -15,6 +15,7 @@ export default defineConfig({
   resolve: {
     alias: [
       { find: /^\.\/routes\/__root$/, replacement: path.resolve(__dirname, "root.tsx") },
+      { find: /^\.\/routes\/assistant$/, replacement: path.resolve(__dirname, "assistant.tsx") },
       { find: "@", replacement: path.resolve(root, "src") },
     ],
   },

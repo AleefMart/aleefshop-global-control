@@ -42,3 +42,4 @@ use the editor.
 
 - Grocery manual-sale reconciliation appends referenced stock movements without rewriting paid invoices; deduplicate by invoice reference to preserve audit history.
 - Grocery sync and QR/tender selection are browser demonstrations until Laravel verifies payment intents and queue replay; never label local replay as a server acknowledgement.
+- Standalone replaces server-dependent routes with browser-only availability views via build aliases so importing the route tree never bundles server runtime into the offline HTML.

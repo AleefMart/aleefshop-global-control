@@ -14,7 +14,9 @@ const router = createRouter({
   scrollRestoration: true,
 });
 
-createRoot(document.getElementById("app")!).render(
+const app = document.getElementById("app");
+if (!app) throw new Error("Standalone app mount is missing");
+createRoot(app).render(
   <StrictMode>
     <RouterProvider router={router} />
   </StrictMode>,
