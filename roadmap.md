@@ -11,3 +11,7 @@
 - [x] Uploaded V6.2 Dual POS merge: Catalog/Manual, filters, document drafts/quotations, fulfilment choices and demo tenders
 - [ ] Full reference workspace parity: warehouses/transfers, finance/accounts, staff, separate settings, device sync and online-order-to-POS flow
 - [ ] Production signed QR/payment verification and server offline replay — waits for Laravel integration
+
+## Queued next (user order)
+- [ ] Grocery Laravel Sprint 2 (drop-in code under laravel/) — finish first
+- [ ] Food/Restaurant ERP, one sub-module at a time: Restaurant POS & sales, category-wise sales (restaurant/cafe/bakery/grill/juice), then the rest
